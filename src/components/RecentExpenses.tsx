@@ -6,7 +6,7 @@ import type { ExpenseTier } from "@/lib/metrics";
 export function RecentExpenses({
   expenses,
 }: {
-  expenses: (Expense & { category: Category; tier?: ExpenseTier })[];
+  expenses: (Expense & { category: Category; tier?: ExpenseTier; author?: { id: string; name: string } | null })[];
 }) {
   return (
     <div className="rounded-2xl border border-border bg-surface p-4 sm:p-5">

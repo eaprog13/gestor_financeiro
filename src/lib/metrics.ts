@@ -7,6 +7,7 @@ import {
   eachDayOfInterval,
   eachMonthOfInterval,
   getDaysInMonth,
+  getDaysInYear,
   getISOWeek,
   getISOWeekYear,
   startOfDay,
@@ -18,12 +19,33 @@ import {
   subWeeks,
   subYears,
 } from "date-fns";
-import { obterContentor } from "@/composition/container";
-import { getCategories } from "@/lib/data";
 import { formatCurrency, formatMonthShort, formatShortDate } from "@/lib/format";
 import type { Category } from "@/core/types";
 
-export type RawExpense = { id: string; amount: number; date: Date; categoryId: string; note: string | null };
+// Cálculo puro — sem acesso à base de dados. Quem carrega os dados é
+// getMetricsData()/getDashboardData() em src/lib/data.ts; aqui só se
+// fazem contas, para tudo ser testável com dados fixos (metrics.test.ts).
+
+export type RawExpense = {
+  id: string;
+  amount: number;
+  date: Date;
+  categoryId: string;
+  note: string | null;
+  /** Veio de uma despesa fixa — não entra no "ritmo" das projeções (ver projetar). */
+  recurringId?: string | null;
+  /** Membro que a registou. */
+  createdBy?: string | null;
+};
+
+/**
+ * Projeção do fim do mês: só o gasto VARIÁVEL segue o ritmo diário; o fixo
+ * (renda, luz) conta uma vez, tal como é — o já registado e o que falta
+ * registar. Antes, uma renda de 650 € paga no dia 1 projetava 20 000 €.
+ */
+function projetar(variavel: number, fixoRegistado: number, fixoPendente: number, dia: number, diasDoMes: number) {
+  return (variavel / dia) * diasDoMes + fixoRegistado + fixoPendente;
+}
 
 function sumInRange(expenses: RawExpense[], start: Date, end: Date) {
   let total = 0;
@@ -43,6 +65,24 @@ function sumByCategoryInRange(expenses: RawExpense[], start: Date, end: Date) {
   return totals;
 }
 
+function firstExpenseDate(expenses: RawExpense[]): Date | null {
+  let first: Date | null = null;
+  for (const expense of expenses) {
+    if (!first || expense.date < first) first = expense.date;
+  }
+  return first;
+}
+
+/** Média só dos períodos que já tinham dados: no 2.º mês de uso, a "média de
+ * 12 meses" dividia por 11 meses vazios e saía artificialmente baixa — o
+ * que fazia disparar avisos "muito acima da média" falsos durante o 1.º ano. */
+function averageOfPeriods(points: { start: Date; value: number }[], first: Date | null, startOf: (d: Date) => Date) {
+  if (!first) return 0;
+  const firstPeriod = startOf(first);
+  const counted = points.filter((point) => point.start >= firstPeriod);
+  return counted.length > 0 ? counted.reduce((sum, point) => sum + point.value, 0) / counted.length : 0;
+}
+
 export type Delta = {
   /** Percentage change vs. the comparison period; null when there's no baseline (previous period was zero). */
   percent: number | null;
@@ -55,6 +95,8 @@ function delta(current: number, previous: number): Delta {
 
 export type SeriesPoint = {
   label: string;
+  /** Rótulo mais completo, para o valor em destaque por cima do gráfico (ex.: "Seg, 4/8"). */
+  detail?: string;
   /** Emphasized value (current period). */
   value: number;
   /** Optional muted comparison value, drawn alongside `value` (e.g. same month, previous year). */
@@ -64,37 +106,56 @@ export type SeriesPoint = {
 export type Mover = {
   category: Category;
   current: number;
+  /** Mesma categoria no mês passado, ATÉ AO MESMO DIA do mês. */
   previous: number;
   diff: number;
   percent: number | null;
 };
 
+/** Dias de mês necessários para a projeção "ao ritmo atual" valer alguma coisa:
+ * no dia 2, uma única despesa grande (a renda) multiplicava-se por 30. */
+export const MIN_DIAS_PROJECAO = 7;
+const MIN_DIAS_PROJECAO_ANO = 30;
+
 export type MetricsData = {
   daily: {
     today: number;
+    yesterday: number;
     vsYesterday: Delta;
+    /** Média dos últimos 30 dias COMPLETOS (sem hoje, que ainda vai a meio). */
     average30d: number;
-    vsAverage30d: Delta;
     series: SeriesPoint[];
   };
   weekly: {
     thisWeek: number;
+    /** vs. a semana passada até ao mesmo dia da semana — nunca semana a meio contra semana inteira. */
     vsLastWeek: Delta;
     average8w: number;
     series: SeriesPoint[];
   };
   monthly: {
     thisMonth: number;
+    dayOfMonth: number;
+    /** vs. o mês passado até ao mesmo dia. */
     vsLastMonth: Delta;
     projected: number;
+    /** false nos primeiros dias do mês — ver MIN_DIAS_PROJECAO. */
+    projectionReliable: boolean;
+    /** Despesas fixas deste mês ainda por registar (já incluídas na projeção). */
+    fixedPending: number;
     average12m: number;
     series: SeriesPoint[];
     movers: Mover[];
+    /** Quanto registou cada membro este mês (memberId null = despesas antigas, sem autor). */
+    byMember: { memberId: string | null; total: number; count: number }[];
   };
   annual: {
     thisYear: number;
+    /** vs. o ano passado até à mesma data. */
     vsLastYear: Delta;
-    /** Média dos anos anteriores completos — undefined sem histórico prévio (só há o ano corrente). */
+    projectedYear: number;
+    projectionReliable: boolean;
+    /** Média dos anos anteriores (o primeiro, se começou a meio, anualizado) — undefined sem histórico prévio. */
     averageAllTime?: number;
     series: SeriesPoint[];
   };
@@ -108,7 +169,7 @@ export type MetricsData = {
     biggestExpense: { amount: number; date: Date; note: string | null; category: Category } | null;
     /** Espelho de biggestExpense — a mais pequena despesa do mês. */
     smallestExpense: { amount: number; date: Date; note: string | null; category: Category } | null;
-    /** Só preenchido quando este mês está visivelmente abaixo da média (ver LIMIAR_POUPANCA) — não é "sempre mostrar a diferença", é "assinalar quando vale a pena". */
+    /** Só preenchido quando a PROJEÇÃO do mês fica visivelmente abaixo da média (ver LIMIAR_POUPANCA). */
     savingsMonth: { amount: number; percent: number } | null;
   };
 };
@@ -121,71 +182,82 @@ export type Insight = {
   text: string;
 };
 
-export async function getMetricsData(): Promise<MetricsData> {
-  const [expenses, categories] = await Promise.all([
-    obterContentor().despesas.listar(),
-    getCategories(),
-  ]);
-  return computeMetrics(expenses, categories);
-}
+const weekdayFormatter = new Intl.DateTimeFormat("pt-PT", { weekday: "short" });
 
 /**
- * Cálculo puro — sem acesso à base de dados — a partir de despesas e
- * categorias já carregadas. Separado de getMetricsData() só para ser
- * testável com dados fixos (ver src/lib/metrics.test.ts), no mesmo espírito
- * de src/lib/calculations.ts no gestor_investimento.
+ * Todas as comparações com o período anterior são "até ao mesmo ponto": no
+ * dia 5, este mês compara com os primeiros 5 dias do mês passado — antes
+ * comparava 5 dias com um mês inteiro e dava sempre "-80%", a verde, a quem
+ * não tinha poupado nada.
  */
-export function computeMetrics(expenses: RawExpense[], categories: Category[], now: Date = new Date()): MetricsData {
+export function computeMetrics(
+  expenses: RawExpense[],
+  categories: Category[],
+  now: Date = new Date(),
+  { fixasPendentes = 0 }: { fixasPendentes?: number } = {},
+): MetricsData {
   const categoryById = new Map(categories.map((category) => [category.id, category]));
+  const first = firstExpenseDate(expenses);
 
   const todayStart = startOfDay(now);
+  const tomorrowStart = addDays(todayStart, 1);
 
   // ---- Diário ----
   const yesterdayStart = subDays(todayStart, 1);
-  const today = sumInRange(expenses, todayStart, addDays(todayStart, 1));
+  const today = sumInRange(expenses, todayStart, tomorrowStart);
   const yesterday = sumInRange(expenses, yesterdayStart, todayStart);
-  const average30d = sumInRange(expenses, subDays(todayStart, 29), addDays(todayStart, 1)) / 30;
+  const diasCompletos = first ? Math.min(30, Math.max(0, differenceInCalendarDays(todayStart, startOfDay(first)))) : 0;
+  const average30d = diasCompletos > 0 ? sumInRange(expenses, subDays(todayStart, diasCompletos), todayStart) / diasCompletos : 0;
   const dailySeries: SeriesPoint[] = eachDayOfInterval({
     start: subDays(todayStart, 13),
     end: todayStart,
   }).map((day) => ({
     label: String(day.getDate()),
+    detail: `${weekdayFormatter.format(day).replace(/\.$/, "")}, ${formatShortDate(day)}`,
     value: sumInRange(expenses, day, addDays(day, 1)),
   }));
 
   // ---- Semanal ----
   const weekStart = startOfWeek(now, { weekStartsOn: 1 });
   const lastWeekStart = subWeeks(weekStart, 1);
+  const daysIntoWeek = differenceInCalendarDays(todayStart, weekStart) + 1;
   const thisWeek = sumInRange(expenses, weekStart, addWeeks(weekStart, 1));
-  const lastWeek = sumInRange(expenses, lastWeekStart, weekStart);
-  const weeklySeries: SeriesPoint[] = Array.from({ length: 8 }, (_, i) => subWeeks(weekStart, 7 - i)).map(
-    (start) => ({
-      label: formatShortDate(start),
-      value: sumInRange(expenses, start, addWeeks(start, 1)),
-    }),
-  );
-  // Average over the 7 completed weeks — excludes the current (still in progress) week.
-  const average8w = weeklySeries.slice(0, 7).reduce((sum, point) => sum + point.value, 0) / 7;
+  const lastWeekSoFar = sumInRange(expenses, lastWeekStart, addDays(lastWeekStart, daysIntoWeek));
+  const weeklyPoints = Array.from({ length: 8 }, (_, i) => subWeeks(weekStart, 7 - i)).map((start) => ({
+    start,
+    label: formatShortDate(start),
+    detail: `Semana de ${formatShortDate(start)}`,
+    value: sumInRange(expenses, start, addWeeks(start, 1)),
+  }));
+  // Média das semanas completas (a corrente ainda vai a meio).
+  const average8w = averageOfPeriods(weeklyPoints.slice(0, 7), first, (d) => startOfWeek(d, { weekStartsOn: 1 }));
 
   // ---- Mensal ----
   const monthStart = startOfMonth(now);
+  const nextMonthStart = addMonths(monthStart, 1);
   const lastMonthStart = subMonths(monthStart, 1);
-  const thisMonth = sumInRange(expenses, monthStart, addMonths(monthStart, 1));
-  const lastMonth = sumInRange(expenses, lastMonthStart, monthStart);
-  const daysElapsed = differenceInCalendarDays(todayStart, monthStart) + 1;
-  const projected = daysElapsed > 0 ? (thisMonth / daysElapsed) * getDaysInMonth(now) : thisMonth;
-  const monthlySeries: SeriesPoint[] = eachMonthOfInterval({
+  const dayOfMonth = differenceInCalendarDays(todayStart, monthStart) + 1;
+  const lastMonthSameDay = addDays(lastMonthStart, Math.min(dayOfMonth, getDaysInMonth(lastMonthStart)));
+  const thisMonth = sumInRange(expenses, monthStart, nextMonthStart);
+  const lastMonthSoFar = sumInRange(expenses, lastMonthStart, lastMonthSameDay);
+  const fixedThisMonth = expenses
+    .filter((e) => e.recurringId && e.date >= monthStart && e.date < nextMonthStart)
+    .reduce((sum, e) => sum + e.amount, 0);
+  const projected = projetar(thisMonth - fixedThisMonth, fixedThisMonth, fixasPendentes, dayOfMonth, getDaysInMonth(now));
+  const projectionReliable = dayOfMonth >= MIN_DIAS_PROJECAO;
+  const monthlyPoints = eachMonthOfInterval({
     start: subMonths(monthStart, 11),
     end: monthStart,
   }).map((start) => ({
+    start,
     label: formatMonthShort(start),
+    detail: `${formatMonthShort(start)} ${start.getFullYear()}`,
     value: sumInRange(expenses, start, addMonths(start, 1)),
   }));
-  // Average over the 11 completed months — excludes the current (still in progress) month.
-  const average12m = monthlySeries.slice(0, 11).reduce((sum, point) => sum + point.value, 0) / 11;
+  const average12m = averageOfPeriods(monthlyPoints.slice(0, 11), first, startOfMonth);
 
-  const catThisMonth = sumByCategoryInRange(expenses, monthStart, addMonths(monthStart, 1));
-  const catLastMonth = sumByCategoryInRange(expenses, lastMonthStart, monthStart);
+  const catThisMonth = sumByCategoryInRange(expenses, monthStart, nextMonthStart);
+  const catLastMonth = sumByCategoryInRange(expenses, lastMonthStart, lastMonthSameDay);
   const movers: Mover[] = categories
     .map((category) => {
       const current = catThisMonth.get(category.id) ?? 0;
@@ -196,31 +268,41 @@ export function computeMetrics(expenses: RawExpense[], categories: Category[], n
     .sort((a, b) => b.diff - a.diff);
 
   // ---- Anual ----
+  const currentYear = now.getFullYear();
   const yearStart = startOfYear(now);
   const lastYearStart = subYears(yearStart, 1);
+  const dayOfYear = differenceInCalendarDays(todayStart, yearStart) + 1;
   const thisYear = sumInRange(expenses, yearStart, addYears(yearStart, 1));
-  const lastYear = sumInRange(expenses, lastYearStart, yearStart);
-  const yearsWithData = new Set(expenses.map((expense) => expense.date.getFullYear()));
-  yearsWithData.add(now.getFullYear());
+  const lastYearSoFar = sumInRange(expenses, lastYearStart, addDays(lastYearStart, dayOfYear));
+  const projectedYear = (thisYear / dayOfYear) * getDaysInYear(now);
+  const yearsWithData = new Set(
+    expenses.map((expense) => expense.date.getFullYear()).filter((year) => year <= currentYear),
+  );
+  yearsWithData.add(currentYear);
+  const totalOfYear = (year: number) => sumInRange(expenses, new Date(year, 0, 1), new Date(year + 1, 0, 1));
   const annualSeries: SeriesPoint[] = [...yearsWithData].sort().map((year) => ({
     label: String(year),
-    value: sumInRange(expenses, new Date(year, 0, 1), new Date(year + 1, 0, 1)),
+    value: totalOfYear(year),
   }));
-  // Média dos anos anteriores COMPLETOS — o ano corrente fica de fora por
-  // estar sempre a meio (mesmo padrão de average8w/average12m acima).
-  const priorYears = [...yearsWithData].filter((year) => year !== now.getFullYear());
-  const averageAllTimeYears =
+  // Anos anteriores ao corrente. O primeiro, se começou a meio (a app
+  // passou a ser usada em junho, p. ex.), é anualizado pelos meses que
+  // cobre — senão puxava a média para baixo sem razão.
+  const priorYears = [...yearsWithData].filter((year) => year < currentYear);
+  const averageAllTime =
     priorYears.length > 0
-      ? priorYears.reduce((sum, year) => sum + sumInRange(expenses, new Date(year, 0, 1), new Date(year + 1, 0, 1)), 0) /
-        priorYears.length
+      ? priorYears.reduce((sum, year) => {
+          const total = totalOfYear(year);
+          if (first && year === first.getFullYear()) return sum + (total / (12 - first.getMonth())) * 12;
+          return sum + total;
+        }, 0) / priorYears.length
       : undefined;
 
   // ---- Ano a ano (mês a mês) ----
-  const currentYear = now.getFullYear();
   const previousYear = currentYear - 1;
   const currentMonthIndex = now.getMonth();
   const yearOverYearSeries: SeriesPoint[] = Array.from({ length: 12 }, (_, month) => ({
     label: formatMonthShort(new Date(2000, month, 1)),
+    detail: formatMonthShort(new Date(2000, month, 1)),
     value:
       month <= currentMonthIndex
         ? sumInRange(expenses, new Date(currentYear, month, 1), new Date(currentYear, month + 1, 1))
@@ -229,77 +311,81 @@ export function computeMetrics(expenses: RawExpense[], categories: Category[], n
   }));
 
   // ---- Destaques ----
-  const monthExpenses = expenses.filter((expense) => expense.date >= monthStart && expense.date < addMonths(monthStart, 1));
+  const monthExpenses = expenses.filter((expense) => expense.date >= monthStart && expense.date < nextMonthStart);
+
+  const porMembro = new Map<string | null, { total: number; count: number }>();
+  for (const expense of monthExpenses) {
+    const chave = expense.createdBy ?? null;
+    const atual = porMembro.get(chave) ?? { total: 0, count: 0 };
+    porMembro.set(chave, { total: atual.total + expense.amount, count: atual.count + 1 });
+  }
+  const byMember = [...porMembro.entries()]
+    .map(([memberId, valores]) => ({ memberId, ...valores }))
+    .sort((a, b) => b.total - a.total);
   const topCategoryEntry = [...catThisMonth.entries()].sort((a, b) => b[1] - a[1])[0];
-  const topCategory = topCategoryEntry
-    ? {
-        category: categoryById.get(topCategoryEntry[0])!,
-        total: topCategoryEntry[1],
-        share: thisMonth > 0 ? (topCategoryEntry[1] / thisMonth) * 100 : 0,
-      }
-    : null;
+  const topCategoryCat = topCategoryEntry ? categoryById.get(topCategoryEntry[0]) : undefined;
+  const topCategory =
+    topCategoryEntry && topCategoryCat
+      ? {
+          category: topCategoryCat,
+          total: topCategoryEntry[1],
+          share: thisMonth > 0 ? (topCategoryEntry[1] / thisMonth) * 100 : 0,
+        }
+      : null;
 
-  const biggestExpenseRaw = monthExpenses.reduce<RawExpense | null>(
-    (max, expense) => (!max || expense.amount > max.amount ? expense : max),
-    null,
+  const comCategoria = (raw: RawExpense | null) => {
+    const category = raw ? categoryById.get(raw.categoryId) : undefined;
+    return raw && category ? { amount: raw.amount, date: raw.date, note: raw.note, category } : null;
+  };
+  const biggestExpense = comCategoria(
+    monthExpenses.reduce<RawExpense | null>((max, e) => (!max || e.amount > max.amount ? e : max), null),
   );
-  const biggestExpense = biggestExpenseRaw
-    ? {
-        amount: biggestExpenseRaw.amount,
-        date: biggestExpenseRaw.date,
-        note: biggestExpenseRaw.note,
-        category: categoryById.get(biggestExpenseRaw.categoryId)!,
-      }
-    : null;
-
-  const smallestExpenseRaw = monthExpenses.reduce<RawExpense | null>(
-    (min, expense) => (!min || expense.amount < min.amount ? expense : min),
-    null,
+  const smallestExpense = comCategoria(
+    monthExpenses.reduce<RawExpense | null>((min, e) => (!min || e.amount < min.amount ? e : min), null),
   );
-  const smallestExpense = smallestExpenseRaw
-    ? {
-        amount: smallestExpenseRaw.amount,
-        date: smallestExpenseRaw.date,
-        note: smallestExpenseRaw.note,
-        category: categoryById.get(smallestExpenseRaw.categoryId)!,
-      }
-    : null;
 
-  // "Mês em poupança": só assinala quando a diferença é grande o suficiente
-  // para ser um sinal, não ruído — mês a mês varia sempre um pouco.
+  // "Mês em poupança": a PROJEÇÃO do mês contra a média — não o gasto até
+  // agora (que a meio do mês está sempre "abaixo" e dizia "poupaste 500 €"
+  // ao mesmo tempo que outra conclusão avisava "vais fechar acima da média").
   const LIMIAR_POUPANCA = 10; // pontos percentuais abaixo da média
-  const savingsPercent = average12m > 0 ? ((average12m - thisMonth) / average12m) * 100 : 0;
+  const savingsPercent = average12m > 0 ? ((average12m - projected) / average12m) * 100 : 0;
   const savingsMonth =
-    average12m > 0 && savingsPercent >= LIMIAR_POUPANCA
-      ? { amount: average12m - thisMonth, percent: savingsPercent }
+    projectionReliable && average12m > 0 && savingsPercent >= LIMIAR_POUPANCA
+      ? { amount: average12m - projected, percent: savingsPercent }
       : null;
 
   return {
     daily: {
       today,
+      yesterday,
       vsYesterday: delta(today, yesterday),
       average30d,
-      vsAverage30d: delta(today, average30d),
       series: dailySeries,
     },
     weekly: {
       thisWeek,
-      vsLastWeek: delta(thisWeek, lastWeek),
+      vsLastWeek: delta(thisWeek, lastWeekSoFar),
       average8w,
-      series: weeklySeries,
+      series: weeklyPoints.map(({ label, detail, value }) => ({ label, detail, value })),
     },
     monthly: {
       thisMonth,
-      vsLastMonth: delta(thisMonth, lastMonth),
+      dayOfMonth,
+      vsLastMonth: delta(thisMonth, lastMonthSoFar),
       projected,
+      projectionReliable,
+      fixedPending: fixasPendentes,
       average12m,
-      series: monthlySeries,
+      series: monthlyPoints.map(({ label, detail, value }) => ({ label, detail, value })),
       movers,
+      byMember,
     },
     annual: {
       thisYear,
-      vsLastYear: delta(thisYear, lastYear),
-      averageAllTime: averageAllTimeYears,
+      vsLastYear: delta(thisYear, lastYearSoFar),
+      projectedYear,
+      projectionReliable: dayOfYear >= MIN_DIAS_PROJECAO_ANO,
+      averageAllTime,
       series: annualSeries,
     },
     yearOverYear: {
@@ -311,36 +397,171 @@ export function computeMetrics(expenses: RawExpense[], categories: Category[], n
   };
 }
 
+// ── Orçamento do mês ─────────────────────────────────────────────────────
+// Só as categorias com orçamento definido (em /categorias). O total é a
+// soma desses orçamentos contra o gasto NESSAS categorias — o que se gasta
+// numa categoria sem orçamento não "come" o orçamento das outras.
+//
+// As despesas fixas ainda por registar este mês (renda, luz...) já contam
+// como "comprometidas": o "podes gastar X €/dia" não pode contar com o
+// dinheiro da renda que ainda não saiu.
+
+export type BudgetStatus = "ok" | "risk" | "over";
+
+export type BudgetLine = {
+  category: Category;
+  budget: number;
+  spent: number;
+  /** Fixas desta categoria ainda por registar este mês. */
+  pending: number;
+  /** spent / budget, em % (pode passar de 100). */
+  percent: number;
+  /** Ao ritmo atual, quanto fecha o mês — só com projeção fiável. */
+  projected: number | null;
+  status: BudgetStatus;
+};
+
+export type BudgetSummary = {
+  lines: BudgetLine[];
+  totalBudget: number;
+  totalSpent: number;
+  /** Fixas por registar, nas categorias com orçamento. */
+  totalPending: number;
+  percent: number;
+  /** Orçamento − gasto − fixas por registar. */
+  remaining: number;
+  /** Dias que faltam, contando com hoje. */
+  daysLeft: number;
+  /** Quanto se pode gastar por dia até ao fim do mês sem passar o orçamento. */
+  perDayLeft: number;
+  /** Onde "devia" estar o gasto se fosse distribuído por igual pelo mês (%). */
+  pacePercent: number;
+  status: BudgetStatus;
+};
+
+const LIMIAR_RISCO = 90; // % do orçamento a partir do qual já é "atenção"
+
+function budgetStatus(spent: number, pending: number, budget: number, projected: number | null): BudgetStatus {
+  if (spent > budget) return "over";
+  const comprometido = spent + pending;
+  if (comprometido >= (budget * LIMIAR_RISCO) / 100 || (projected !== null && projected > budget * 1.05)) return "risk";
+  return "ok";
+}
+
+export function computeBudget(
+  expenses: RawExpense[],
+  categories: Category[],
+  now: Date = new Date(),
+  pendentesPorCategoria: ReadonlyMap<string, number> = new Map(),
+): BudgetSummary | null {
+  const comOrcamento = categories.filter((category): category is Category & { budget: number } => (category.budget ?? 0) > 0);
+  if (comOrcamento.length === 0) return null;
+
+  const monthStart = startOfMonth(now);
+  const nextMonthStart = addMonths(monthStart, 1);
+  const daysInMonth = getDaysInMonth(now);
+  const dayOfMonth = differenceInCalendarDays(startOfDay(now), monthStart) + 1;
+  const reliable = dayOfMonth >= MIN_DIAS_PROJECAO;
+
+  const variavel = new Map<string, number>();
+  const fixo = new Map<string, number>();
+  for (const expense of expenses) {
+    if (expense.date < monthStart || expense.date >= nextMonthStart) continue;
+    const alvo = expense.recurringId ? fixo : variavel;
+    alvo.set(expense.categoryId, (alvo.get(expense.categoryId) ?? 0) + expense.amount);
+  }
+
+  const lines: BudgetLine[] = comOrcamento
+    .map((category) => {
+      const gastoVariavel = variavel.get(category.id) ?? 0;
+      const gastoFixo = fixo.get(category.id) ?? 0;
+      const pending = pendentesPorCategoria.get(category.id) ?? 0;
+      const spent = gastoVariavel + gastoFixo;
+      const projected = reliable ? projetar(gastoVariavel, gastoFixo, pending, dayOfMonth, daysInMonth) : null;
+      return {
+        category,
+        budget: category.budget,
+        spent,
+        pending,
+        percent: (spent / category.budget) * 100,
+        projected,
+        status: budgetStatus(spent, pending, category.budget, projected),
+      };
+    })
+    .sort((a, b) => b.percent - a.percent);
+
+  const totalBudget = lines.reduce((sum, line) => sum + line.budget, 0);
+  const totalSpent = lines.reduce((sum, line) => sum + line.spent, 0);
+  const totalPending = lines.reduce((sum, line) => sum + line.pending, 0);
+  const remaining = totalBudget - totalSpent - totalPending;
+  const daysLeft = daysInMonth - dayOfMonth + 1;
+  const totalProjected = reliable ? lines.reduce((sum, line) => sum + (line.projected ?? 0), 0) : null;
+
+  return {
+    lines,
+    totalBudget,
+    totalSpent,
+    totalPending,
+    percent: (totalSpent / totalBudget) * 100,
+    remaining,
+    daysLeft,
+    perDayLeft: Math.max(remaining, 0) / daysLeft,
+    pacePercent: (dayOfMonth / daysInMonth) * 100,
+    status: budgetStatus(totalSpent, totalPending, totalBudget, totalProjected),
+  };
+}
+
 // ── Conclusões ───────────────────────────────────────────────────────────
 // Traduz os números já calculados acima em frases concretas — o objetivo não
 // é repetir um KPI ("este mês: 400€"), é apontar o PORQUÊ ou o E AGORA
 // ("ao ritmo atual vais fechar 20% acima da média"). Pura função de
-// MetricsData → Insight[]: nada aqui volta a olhar para despesas em bruto,
-// só combina o que computeMetrics já produziu.
+// MetricsData (+ orçamento) → Insight[]: nada aqui volta a olhar para
+// despesas em bruto.
 
 const LIMIAR_PROJECAO = 15; // % de desvio vs. média para valer a pena avisar
 const LIMIAR_QUOTA_CATEGORIA = 40; // % do mês numa só categoria
 const LIMIAR_MOVER = 25; // % de subida/descida vs. mês passado
+const LIMIAR_MOVER_EUROS = 10; // e pelo menos isto em euros — 2 € → 5 € é "+150%", mas é ruído
 
-export function computeInsights(metrics: MetricsData): Insight[] {
+export function computeInsights(metrics: MetricsData, budget: BudgetSummary | null = null): Insight[] {
   const candidatos: (Insight & { magnitude: number })[] = [];
   const { monthly, annual, highlights } = metrics;
 
-  if (monthly.average12m > 0) {
+  // Orçamento primeiro: é o sinal mais acionável (magnitude ≥ 100 para
+  // ficar à frente dos desvios estatísticos).
+  for (const line of budget?.lines ?? []) {
+    if (line.status === "over") {
+      candidatos.push({
+        id: `orcamento-passado-${line.category.id}`,
+        tone: "warning",
+        magnitude: 100 + line.percent,
+        text: `Já passaste o orçamento de "${line.category.name}" em ${formatCurrency(line.spent - line.budget)} (${line.percent.toFixed(0)}% de ${formatCurrency(line.budget)}).`,
+      });
+    } else if (line.status === "risk" && line.projected !== null && line.projected > line.budget) {
+      candidatos.push({
+        id: `orcamento-risco-${line.category.id}`,
+        tone: "warning",
+        magnitude: 100 + (line.projected / line.budget) * 10,
+        text: `Ao ritmo atual, "${line.category.name}" vai fechar o mês em ${formatCurrency(line.projected)} — acima do orçamento de ${formatCurrency(line.budget)}.`,
+      });
+    }
+  }
+
+  if (monthly.projectionReliable && monthly.average12m > 0) {
     const desvio = ((monthly.projected - monthly.average12m) / monthly.average12m) * 100;
     if (desvio >= LIMIAR_PROJECAO) {
       candidatos.push({
         id: "projecao-alta",
         tone: "warning",
         magnitude: desvio,
-        text: `Ao ritmo atual, vais fechar o mês em ${formatCurrency(monthly.projected)} — ${formatPercentAbs(desvio)} acima da tua média dos últimos 12 meses.`,
+        text: `Ao ritmo atual, vais fechar o mês em ${formatCurrency(monthly.projected)} — ${formatPercentAbs(desvio)} acima da tua média mensal.`,
       });
     } else if (desvio <= -LIMIAR_PROJECAO) {
       candidatos.push({
         id: "projecao-baixa",
         tone: "positive",
         magnitude: Math.abs(desvio),
-        text: `Ao ritmo atual, vais fechar o mês em ${formatCurrency(monthly.projected)} — ${formatPercentAbs(Math.abs(desvio))} abaixo da tua média dos últimos 12 meses.`,
+        text: `Ao ritmo atual, vais fechar o mês em ${formatCurrency(monthly.projected)} — ${formatPercentAbs(desvio)} abaixo da tua média mensal. Boa!`,
       });
     }
   }
@@ -355,19 +576,24 @@ export function computeInsights(metrics: MetricsData): Insight[] {
   }
 
   const maiorSubida = monthly.movers[0];
-  if (maiorSubida && maiorSubida.diff > 0 && maiorSubida.percent !== null && maiorSubida.percent >= LIMIAR_MOVER) {
+  if (
+    maiorSubida &&
+    maiorSubida.diff >= LIMIAR_MOVER_EUROS &&
+    maiorSubida.percent !== null &&
+    maiorSubida.percent >= LIMIAR_MOVER
+  ) {
     candidatos.push({
       id: "maior-subida",
       tone: "warning",
       magnitude: maiorSubida.percent,
-      text: `"${maiorSubida.category.name}" subiu ${formatPercentAbs(maiorSubida.percent)} face ao mês passado (+${formatCurrency(maiorSubida.diff)}).`,
+      text: `"${maiorSubida.category.name}" vai ${formatPercentAbs(maiorSubida.percent)} acima do mês passado à mesma altura (+${formatCurrency(maiorSubida.diff)}).`,
     });
   }
 
   const maiorDescida = [...monthly.movers].sort((a, b) => a.diff - b.diff)[0];
   if (
     maiorDescida &&
-    maiorDescida.diff < 0 &&
+    maiorDescida.diff <= -LIMIAR_MOVER_EUROS &&
     maiorDescida.percent !== null &&
     maiorDescida.percent <= -LIMIAR_MOVER
   ) {
@@ -375,27 +601,18 @@ export function computeInsights(metrics: MetricsData): Insight[] {
       id: "maior-descida",
       tone: "positive",
       magnitude: Math.abs(maiorDescida.percent),
-      text: `Reduziste "${maiorDescida.category.name}" em ${formatPercentAbs(Math.abs(maiorDescida.percent))} face ao mês passado (${formatCurrency(maiorDescida.diff)}) — bom trabalho.`,
+      text: `"${maiorDescida.category.name}" vai ${formatPercentAbs(maiorDescida.percent)} abaixo do mês passado à mesma altura (${formatCurrency(maiorDescida.diff)}) — bom trabalho.`,
     });
   }
 
-  if (highlights.savingsMonth) {
-    candidatos.push({
-      id: "mes-poupanca",
-      tone: "positive",
-      magnitude: highlights.savingsMonth.percent,
-      text: `Este mês está ${formatPercentAbs(highlights.savingsMonth.percent)} abaixo da tua média habitual — uma poupança de ${formatCurrency(highlights.savingsMonth.amount)}.`,
-    });
-  }
-
-  if (annual.averageAllTime !== undefined && annual.averageAllTime > 0) {
-    const desvioAnual = ((annual.thisYear - annual.averageAllTime) / annual.averageAllTime) * 100;
+  if (annual.projectionReliable && annual.averageAllTime !== undefined && annual.averageAllTime > 0) {
+    const desvioAnual = ((annual.projectedYear - annual.averageAllTime) / annual.averageAllTime) * 100;
     if (Math.abs(desvioAnual) >= LIMIAR_PROJECAO) {
       candidatos.push({
         id: "ano-vs-media",
         tone: desvioAnual > 0 ? "warning" : "positive",
         magnitude: Math.abs(desvioAnual),
-        text: `Este ano já vais em ${formatCurrency(annual.thisYear)} — ${formatPercentAbs(Math.abs(desvioAnual))} ${desvioAnual > 0 ? "acima" : "abaixo"} da tua média anual.`,
+        text: `Ao ritmo deste ano, vais fechar em ${formatCurrency(annual.projectedYear)} — ${formatPercentAbs(desvioAnual)} ${desvioAnual > 0 ? "acima" : "abaixo"} da tua média anual.`,
       });
     }
   }

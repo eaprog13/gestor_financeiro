@@ -50,6 +50,7 @@ function contentorFalso(perfisIniciais: Profile[] = []) {
     // Não usados por atualizarUtilizador — só para
     // satisfazer o tipo Dependencias.
     categorias: {} as Dependencias["categorias"],
+    despesasFixas: {} as Dependencias["despesasFixas"],
     despesas: {} as Dependencias["despesas"],
   };
 

@@ -8,6 +8,8 @@ export type Category = {
   color: string;
   isDefault: boolean;
   order: number;
+  /** Orçamento mensal em euros — null quando a categoria não tem orçamento. */
+  budget: number | null;
   createdAt: Date;
 };
 
@@ -18,9 +20,24 @@ export type Expense = {
   date: Date;
   categoryId: string;
   createdAt: Date;
+  /** Id do membro que a registou — null nas despesas antigas. */
+  createdBy: string | null;
+  /** Despesa fixa de onde veio (ver RecurringExpense) — null nas normais. */
+  recurringId: string | null;
 };
 
 export type ExpenseWithCategory = Expense & { category: Category };
+
+/** Despesa fixa mensal (renda, luz, ginásio...) — registada com um toque no início. */
+export type RecurringExpense = {
+  id: string;
+  categoryId: string;
+  amount: number;
+  note: string | null;
+  /** 1–28: o dia do mês em que costuma ser paga. */
+  dayOfMonth: number;
+  createdAt: Date;
+};
 
 export type Profile = {
   id: string;

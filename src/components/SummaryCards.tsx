@@ -1,16 +1,18 @@
-import { formatCurrency, formatMonthLabel } from "@/lib/format";
+import { formatCurrency } from "@/lib/format";
 
 export function SummaryCards({
+  monthLabel,
   monthTotal,
   todayTotal,
   monthCount,
 }: {
+  monthLabel: string;
   monthTotal: number;
   todayTotal: number;
   monthCount: number;
 }) {
   const items = [
-    { label: formatMonthLabel(new Date()), value: formatCurrency(monthTotal) },
+    { label: monthLabel, value: formatCurrency(monthTotal) },
     { label: "Hoje", value: formatCurrency(todayTotal) },
     { label: "Registos este mês", value: String(monthCount) },
   ];

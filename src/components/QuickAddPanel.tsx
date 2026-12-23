@@ -1,38 +1,73 @@
 "use client";
 
-import { useRef, useState, useTransition, type FormEvent } from "react";
+import { useState, useTransition, type FormEvent } from "react";
 import { X } from "lucide-react";
-import { createExpense, type ExpenseFormState } from "@/app/actions";
+import clsx from "clsx";
+import { subDays } from "date-fns";
+import { createExpense, deleteExpense, type ExpenseFormState } from "@/app/actions";
 import { CategoryIcon } from "@/components/CategoryIcon";
 import { CategoryGrid } from "@/components/CategoryGrid";
+import { useToast } from "@/components/feedback/Toaster";
 import { toDateInputValue } from "@/lib/format";
 import type { Category } from "@/core/types";
 
 const idleState: ExpenseFormState = { status: "idle" };
 
+/**
+ * Registo rápido: tocar na categoria → valor → Guardar. Depois de guardar
+ * volta logo à grelha (pronto para a próxima despesa) e confirma com um
+ * aviso que permite "Anular" — em vez de ficar parado à espera.
+ */
 export function QuickAddPanel({ categories }: { categories: Category[] }) {
   const [selected, setSelected] = useState<Category | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [toast, setToast] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
-  const formRef = useRef<HTMLFormElement>(null);
+  const [date, setDate] = useState(() => toDateInputValue());
+  // id da última categoria onde se guardou: o ícone dá um salto ao voltar à grelha
+  const [acabadaDeGuardar, setAcabadaDeGuardar] = useState<{ id: string; vez: number } | null>(null);
   // Arrastar para reordenar é um modo à parte, não o toque normal: os dois
   // gestos (tocar para escolher / arrastar para mover) competiam pelo
   // mesmo alvo se estivessem sempre ativos ao mesmo tempo.
   const [aReordenar, setAReordenar] = useState(false);
+  const avisar = useToast();
+
+  const hoje = toDateInputValue();
+  const ontem = toDateInputValue(subDays(new Date(), 1));
+
+  function escolher(category: Category) {
+    setError(null);
+    setDate(toDateInputValue());
+    setSelected(category);
+  }
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const formData = new FormData(event.currentTarget);
+    const category = selected;
     setError(null);
 
     startTransition(async () => {
       const result = await createExpense(idleState, formData);
-      if (result.status === "success") {
-        formRef.current?.reset();
-        setToast(result.message ?? null);
-        setTimeout(() => setSelected(null), 900);
-        setTimeout(() => setToast(null), 2600);
+      if (result.status === "success" && category) {
+        setSelected(null);
+        setAcabadaDeGuardar({ id: category.id, vez: Date.now() });
+        const id = result.expenseId;
+        avisar({
+          message: `Guardado · ${result.message}`,
+          action: id
+            ? {
+                label: "Anular",
+                onClick: async () => {
+                  const anulado = await deleteExpense(id);
+                  avisar(
+                    anulado.ok
+                      ? { message: "Registo anulado." }
+                      : { message: "Não foi possível anular.", tone: "error" },
+                  );
+                },
+              }
+            : undefined,
+        });
       } else {
         setError(result.message ?? "Não foi possível guardar.");
       }
@@ -42,25 +77,16 @@ export function QuickAddPanel({ categories }: { categories: Category[] }) {
   return (
     <div className="rounded-2xl border border-border bg-surface p-4 sm:p-5">
       <div className="mb-3 flex items-center justify-between gap-2">
-        <h2 className="text-sm font-semibold text-foreground-muted">
-          Registo rápido
-        </h2>
-        <div className="flex items-center gap-2">
-          {toast && (
-            <span className="rounded-full bg-accent/15 px-3 py-1 text-xs font-medium text-accent">
-              {toast}
-            </span>
-          )}
-          {!selected && (
-            <button
-              type="button"
-              onClick={() => setAReordenar((v) => !v)}
-              className="text-xs font-medium text-foreground-muted hover:text-accent"
-            >
-              {aReordenar ? "Concluído" : "Reordenar"}
-            </button>
-          )}
-        </div>
+        <h2 className="text-sm font-semibold text-foreground-muted">Registo rápido</h2>
+        {!selected && (
+          <button
+            type="button"
+            onClick={() => setAReordenar((v) => !v)}
+            className="text-xs font-medium text-foreground-muted hover:text-accent"
+          >
+            {aReordenar ? "Concluído" : "Reordenar"}
+          </button>
+        )}
       </div>
 
       {!selected ? (
@@ -68,31 +94,29 @@ export function QuickAddPanel({ categories }: { categories: Category[] }) {
           <CategoryGrid categories={categories} />
         ) : (
           <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
-            {categories.map((category) => (
-              <button
-                key={category.id}
-                type="button"
-                onClick={() => {
-                  setError(null);
-                  setSelected(category);
-                }}
-                className="flex flex-col items-center gap-2 rounded-xl border border-transparent bg-surface-muted px-2 py-3 text-center transition-colors hover:border-border active:scale-[0.98]"
-              >
-                <CategoryIcon icon={category.icon} color={category.color} size={18} />
-                <span className="text-xs font-medium leading-tight">
-                  {category.name}
-                </span>
-              </button>
-            ))}
+            {categories.map((category) => {
+              const pulou = acabadaDeGuardar?.id === category.id;
+              return (
+                <button
+                  key={category.id}
+                  type="button"
+                  onClick={() => escolher(category)}
+                  className={clsx(
+                    "flex flex-col items-center gap-2 rounded-xl border bg-surface-muted px-2 py-3 text-center transition-all duration-200 hover:border-border hover:shadow-sm active:scale-[0.96]",
+                    pulou ? "border-accent/50" : "border-transparent",
+                  )}
+                >
+                  <span key={pulou ? acabadaDeGuardar.vez : undefined} className={pulou ? "animate-guardado" : undefined}>
+                    <CategoryIcon icon={category.icon} color={category.color} size={18} />
+                  </span>
+                  <span className="text-xs font-medium leading-tight">{category.name}</span>
+                </button>
+              );
+            })}
           </div>
         )
       ) : (
-        <form
-          ref={formRef}
-          onSubmit={handleSubmit}
-          key={selected.id}
-          className="flex flex-col gap-3"
-        >
+        <form onSubmit={handleSubmit} key={selected.id} className="animate-entrada flex flex-col gap-3">
           <input type="hidden" name="categoryId" value={selected.id} />
 
           <div className="flex items-center justify-between">
@@ -110,29 +134,57 @@ export function QuickAddPanel({ categories }: { categories: Category[] }) {
             </button>
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
-            <label className="flex flex-col gap-1 text-xs font-medium text-foreground-muted">
-              Valor (€)
-              <input
-                autoFocus
-                required
-                type="number"
-                name="amount"
-                step="0.01"
-                min="0.01"
-                inputMode="decimal"
-                placeholder="0,00"
-                className="rounded-lg border border-border bg-surface px-3 py-2 text-base text-foreground outline-none focus:border-accent"
-              />
-            </label>
-            <label className="flex flex-col gap-1 text-xs font-medium text-foreground-muted">
-              Data
+          {/* Valor em destaque: é o único campo que quase sempre se preenche */}
+          <label className="flex items-center gap-2 rounded-xl border border-border bg-surface px-4 py-2 transition-colors focus-within:border-accent">
+            <span className="sr-only">Valor em euros</span>
+            <input
+              autoFocus
+              required
+              type="text"
+              inputMode="decimal"
+              autoComplete="off"
+              name="amount"
+              placeholder="0,00"
+              className="min-w-0 flex-1 bg-transparent text-3xl font-semibold tabular-nums text-foreground outline-none placeholder:text-foreground-muted/40"
+            />
+            <span aria-hidden className="text-2xl font-semibold text-foreground-muted">
+              €
+            </span>
+          </label>
+
+          <div className="flex flex-wrap items-center gap-1.5">
+            {[
+              { valor: hoje, rotulo: "Hoje" },
+              { valor: ontem, rotulo: "Ontem" },
+            ].map((opcao) => (
+              <button
+                key={opcao.rotulo}
+                type="button"
+                aria-pressed={date === opcao.valor}
+                onClick={() => setDate(opcao.valor)}
+                className={clsx(
+                  "rounded-full border px-3 py-1.5 text-xs font-medium transition-all active:scale-95",
+                  date === opcao.valor
+                    ? "border-accent bg-accent/10 text-accent"
+                    : "border-border text-foreground-muted hover:text-foreground",
+                )}
+              >
+                {opcao.rotulo}
+              </button>
+            ))}
+            <label className="ml-auto">
+              <span className="sr-only">Data</span>
               <input
                 required
                 type="date"
                 name="date"
-                defaultValue={toDateInputValue()}
-                className="rounded-lg border border-border bg-surface px-3 py-2 text-base text-foreground outline-none focus:border-accent"
+                max={hoje}
+                value={date}
+                onChange={(event) => setDate(event.target.value)}
+                className={clsx(
+                  "rounded-full border bg-surface px-3 py-1 text-sm outline-none focus:border-accent",
+                  date !== hoje && date !== ontem ? "border-accent text-accent" : "border-border text-foreground-muted",
+                )}
               />
             </label>
           </div>
@@ -148,12 +200,16 @@ export function QuickAddPanel({ categories }: { categories: Category[] }) {
             />
           </label>
 
-          {error && <p className="text-sm text-danger">{error}</p>}
+          {error && (
+            <p role="alert" className="text-sm text-danger">
+              {error}
+            </p>
+          )}
 
           <button
             type="submit"
             disabled={isPending}
-            className="w-full rounded-xl bg-accent px-4 py-3 text-sm font-semibold text-accent-foreground transition-opacity disabled:opacity-60"
+            className="w-full rounded-xl bg-accent px-4 py-3 text-sm font-semibold text-accent-foreground transition-all active:scale-[0.99] disabled:opacity-60"
           >
             {isPending ? "A guardar…" : "Guardar despesa"}
           </button>

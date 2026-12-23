@@ -1,8 +1,13 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import type { RepositorioCategoria, NewCategory } from "@/core/ports/repositories";
+import type { CategoryFields, RepositorioCategoria, NewCategory } from "@/core/ports/repositories";
 import type { Category } from "@/core/types";
 import { paraCategoria } from "@/adapters/supabase/categoryRow";
+
+/** "%" e "_" são curingas no ILIKE — escapados para o nome valer só por si. */
+function semCuringas(texto: string) {
+  return texto.replace(/[\\%_]/g, (c) => `\\${c}`);
+}
 
 export class RepositorioCategoriaSupabase implements RepositorioCategoria {
   constructor(private readonly bd: SupabaseClient) {}
@@ -20,13 +25,16 @@ export class RepositorioCategoriaSupabase implements RepositorioCategoria {
   }
 
   async obterPorNome(name: string): Promise<Category | null> {
-    const { data, error } = await this.bd.from("categories").select("*").eq("name", name).maybeSingle();
+    // ILIKE sem curingas = igualdade sem distinguir maiúsculas/minúsculas;
+    // limit(1) e não maybeSingle(): se já existirem "Casa" e "casa" (criadas
+    // antes desta regra), maybeSingle() rebentava com "várias linhas".
+    const { data, error } = await this.bd.from("categories").select("*").ilike("name", semCuringas(name)).limit(1);
     if (error) throw new Error(`[categories.obterPorNome] ${error.message}`);
-    return data ? paraCategoria(data) : null;
+    return data?.[0] ? paraCategoria(data[0]) : null;
   }
 
   async contar(): Promise<number> {
-    const { count, error } = await this.bd.from("categories").select("*", { count: "exact", head: true });
+    const { count, error } = await this.bd.from("categories").select("id", { count: "exact", head: true });
     if (error) throw new Error(`[categories.contar] ${error.message}`);
     return count ?? 0;
   }
@@ -40,6 +48,9 @@ export class RepositorioCategoriaSupabase implements RepositorioCategoria {
         color: dados.color,
         is_default: dados.isDefault ?? false,
         sort_order: dados.order,
+        // só escrito quando há orçamento: assim criar categorias continua a
+        // funcionar mesmo antes de a coluna "budget" existir (schema.sql)
+        ...(dados.budget ? { budget: dados.budget } : {}),
       })
       .select("*")
       .single();
@@ -47,10 +58,10 @@ export class RepositorioCategoriaSupabase implements RepositorioCategoria {
     return paraCategoria(data);
   }
 
-  async atualizar(id: string, dados: { name: string; icon: string; color: string }): Promise<Category> {
+  async atualizar(id: string, dados: CategoryFields): Promise<Category> {
     const { data, error } = await this.bd
       .from("categories")
-      .update({ name: dados.name, icon: dados.icon, color: dados.color })
+      .update({ name: dados.name, icon: dados.icon, color: dados.color, budget: dados.budget })
       .eq("id", id)
       .select("*")
       .single();

@@ -1,21 +1,23 @@
 import { Trophy, Flame, Snowflake, PiggyBank, Lightbulb } from "lucide-react";
 import clsx from "clsx";
-import { computeInsights, getMetricsData, type InsightTone } from "@/lib/metrics";
-import { formatCurrency, formatDate, formatPercent } from "@/lib/format";
+import { computeInsights, MIN_DIAS_PROJECAO, type InsightTone } from "@/lib/metrics";
+import { getMetricsData } from "@/lib/data";
+import { formatCurrency, formatDate } from "@/lib/format";
 import { KpiCard } from "@/components/metrics/KpiCard";
 import { BarChart } from "@/components/metrics/BarChart";
 import { MoversList } from "@/components/metrics/MoversList";
 import { SectionCard } from "@/components/metrics/SectionCard";
 import { CategoryIcon } from "@/components/CategoryIcon";
+import { MemberBreakdown } from "@/components/metrics/MemberBreakdown";
 
 // KPIs cruzam despesas ao vivo em várias janelas de tempo — nunca uma cópia
 // estática do build.
 export const dynamic = "force-dynamic";
 
 export default async function MetricasPage() {
-  const metrics = await getMetricsData();
+  const { metrics, budget, users } = await getMetricsData();
   const { daily, weekly, monthly, annual, yearOverYear, highlights } = metrics;
-  const insights = computeInsights(metrics);
+  const insights = computeInsights(metrics, budget);
 
   return (
     <div className="flex flex-col gap-5">
@@ -31,28 +33,24 @@ export default async function MetricasPage() {
           ficavam estreitos demais para o texto "sub" (ex.: "vs mês
           passado") — ver KpiCard.tsx. */}
       <div className="grid grid-cols-2 gap-2 md:grid-cols-4 sm:gap-3">
-        <KpiCard
-          label="Hoje"
-          value={formatCurrency(daily.today)}
-          sub="vs média diária"
-          delta={daily.vsAverage30d}
-        />
+        {/* Hoje ainda vai a meio: sem percentagem (de manhã dava sempre "-90%"), só a referência. */}
+        <KpiCard label="Hoje" value={formatCurrency(daily.today)} sub={`média diária ${formatCurrency(daily.average30d)}`} />
         <KpiCard
           label="Esta semana"
           value={formatCurrency(weekly.thisWeek)}
-          sub="vs semana passada"
+          sub="vs semana passada, mesmos dias"
           delta={weekly.vsLastWeek}
         />
         <KpiCard
           label="Este mês"
           value={formatCurrency(monthly.thisMonth)}
-          sub="vs mês passado"
+          sub={`vs mês passado até dia ${monthly.dayOfMonth}`}
           delta={monthly.vsLastMonth}
         />
         <KpiCard
           label="Este ano"
           value={formatCurrency(annual.thisYear)}
-          sub="vs ano passado"
+          sub="vs ano passado até hoje"
           delta={annual.vsLastYear}
         />
       </div>
@@ -69,25 +67,31 @@ export default async function MetricasPage() {
 
       <SectionCard title="Diário" description="Últimos 14 dias.">
         <div className="mb-4 flex flex-wrap gap-x-6 gap-y-1 text-xs text-foreground-muted">
-          <span>
-            Hoje vs ontem: <DeltaText delta={daily.vsYesterday} />
-          </span>
-          <span>Média (30 dias): {formatCurrency(daily.average30d)}</span>
+          <span>Ontem: {formatCurrency(daily.yesterday)}</span>
+          <span>Média diária (últimos 30 dias): {formatCurrency(daily.average30d)}</span>
         </div>
         <BarChart data={daily.series} heat average={daily.average30d} />
       </SectionCard>
 
       <SectionCard title="Semanal" description="Últimas 8 semanas (segunda a domingo).">
         <div className="mb-4 flex flex-wrap gap-x-6 gap-y-1 text-xs text-foreground-muted">
-          <span>Média (7 semanas completas): {formatCurrency(weekly.average8w)}</span>
+          <span>Média semanal: {formatCurrency(weekly.average8w)}</span>
         </div>
         <BarChart data={weekly.series} heat average={weekly.average8w} />
       </SectionCard>
 
-      <SectionCard title="Mensal" description="Últimos 12 meses.">
+      <SectionCard
+        title="Mensal"
+        description="Últimos 12 meses. Subidas e descidas comparam com o mês passado até ao mesmo dia."
+      >
         <div className="mb-4 flex flex-wrap gap-x-6 gap-y-1 text-xs text-foreground-muted">
-          <span>Projeção fim do mês: {formatCurrency(monthly.projected)}</span>
-          <span>Média (11 meses completos): {formatCurrency(monthly.average12m)}</span>
+          <span>
+            Projeção fim do mês:{" "}
+            {monthly.projectionReliable
+              ? `${formatCurrency(monthly.projected)}${monthly.fixedPending > 0 ? ` (com ${formatCurrency(monthly.fixedPending)} de fixas por registar)` : ""}`
+              : `disponível a partir do dia ${MIN_DIAS_PROJECAO}`}
+          </span>
+          <span>Média mensal: {formatCurrency(monthly.average12m)}</span>
         </div>
         <BarChart data={monthly.series} heat average={monthly.average12m} />
         <div className="mt-5 border-t border-border pt-4">
@@ -105,6 +109,12 @@ export default async function MetricasPage() {
           legend={[yearOverYear.currentYearLabel, yearOverYear.previousYearLabel]}
         />
       </SectionCard>
+
+      {users.length > 1 && (
+        <SectionCard title="Por pessoa" description="Quem registou o quê este mês — os dados continuam a ser de todos.">
+          <MemberBreakdown users={users.map(({ id, name }) => ({ id, name }))} byMember={monthly.byMember} />
+        </SectionCard>
+      )}
 
       <SectionCard title="Destaques do mês">
         <div className="grid gap-4 sm:grid-cols-2">
@@ -215,11 +225,15 @@ export default async function MetricasPage() {
                     -{highlights.savingsMonth.percent.toFixed(0)}% vs. média
                   </p>
                   <p className="truncate text-xs text-foreground-muted">
-                    {formatCurrency(highlights.savingsMonth.amount)} poupados este mês
+                    a caminho de poupar {formatCurrency(highlights.savingsMonth.amount)}
                   </p>
                 </>
               ) : (
-                <p className="text-sm text-foreground-muted">Sem folga notável face à média este mês.</p>
+                <p className="text-sm text-foreground-muted">
+                  {monthly.projectionReliable
+                    ? "Sem folga notável face à média este mês."
+                    : `Avaliado a partir do dia ${MIN_DIAS_PROJECAO} do mês.`}
+                </p>
               )}
             </div>
           </div>
@@ -243,16 +257,5 @@ function InsightItem({ tone, text }: { tone: InsightTone; text: string }) {
       </span>
       <p className="text-sm leading-snug">{text}</p>
     </li>
-  );
-}
-
-function DeltaText({ delta }: { delta: { percent: number | null } }) {
-  if (delta.percent === null) return <span className="font-medium">novo</span>;
-  const flat = Math.abs(delta.percent) < 0.5;
-  const up = delta.percent > 0;
-  return (
-    <span className={flat ? "font-medium" : up ? "font-medium text-danger" : "font-medium text-accent"}>
-      {flat ? "=" : formatPercent(delta.percent)}
-    </span>
   );
 }

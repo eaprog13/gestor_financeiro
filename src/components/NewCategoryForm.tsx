@@ -4,6 +4,8 @@ import { useRef, useState, useTransition, type FormEvent } from "react";
 import { Check, Plus } from "lucide-react";
 import { createCategory, type CategoryFormState } from "@/app/actions";
 import { ICON_MAP, ICON_OPTIONS, COLOR_OPTIONS } from "@/lib/icons";
+import { BudgetInput } from "@/components/BudgetInput";
+import { useToast } from "@/components/feedback/Toaster";
 
 const idleState: CategoryFormState = { status: "idle" };
 
@@ -14,6 +16,7 @@ export function NewCategoryForm() {
   const [error, setError] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
   const formRef = useRef<HTMLFormElement>(null);
+  const avisar = useToast();
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -27,6 +30,7 @@ export function NewCategoryForm() {
         setIcon(ICON_OPTIONS[0].name);
         setColor(COLOR_OPTIONS[0]);
         setOpen(false);
+        avisar({ message: result.message ?? "Categoria criada." });
       } else {
         setError(result.message ?? "Não foi possível criar a categoria.");
       }
@@ -50,7 +54,7 @@ export function NewCategoryForm() {
     <form
       ref={formRef}
       onSubmit={handleSubmit}
-      className="flex flex-col gap-4 rounded-2xl border border-border bg-surface p-4 sm:p-5"
+      className="animate-entrada flex flex-col gap-4 rounded-2xl border border-border bg-surface p-4 sm:p-5"
     >
       <div className="flex items-center justify-between">
         <h2 className="text-sm font-semibold">Nova categoria</h2>
@@ -77,6 +81,8 @@ export function NewCategoryForm() {
           className="rounded-lg border border-border bg-surface px-3 py-2 text-sm outline-none focus:border-accent"
         />
       </label>
+
+      <BudgetInput />
 
       <div>
         <p className="mb-1.5 text-xs font-medium text-foreground-muted">Ícone</p>

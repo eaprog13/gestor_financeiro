@@ -1,4 +1,5 @@
 import "server-only";
+import { cache } from "react";
 import { cookies } from "next/headers";
 import { autenticacaoDoPedido } from "@/composition/autenticacaoPedido";
 import { COOKIE_ATIVIDADE, verificarAtividade } from "@/lib/security/sessionActivity";
@@ -18,7 +19,10 @@ export type SessionPayload = {
   name: string;
 };
 
-export async function getSession(): Promise<SessionPayload | null> {
+// cache(): o layout, a página e o perfil (getCurrentProfile em lib/data.ts)
+// pedem a sessão no mesmo pedido — sem isto, cada um voltava a validar o
+// token no Supabase Auth (uma ida à rede de cada vez).
+export const getSession = cache(async (): Promise<SessionPayload | null> => {
   const utilizador = await sessaoValida(await autenticacaoDoPedido());
   if (!utilizador) return null;
 
@@ -36,7 +40,7 @@ export async function getSession(): Promise<SessionPayload | null> {
   if (!atividade.valida) return null;
 
   return { sub: utilizador.id, email: utilizador.email, name: utilizador.name };
-}
+});
 
 /** Usado nas Server Actions: lança se não houver sessão válida. */
 export async function requireSession(): Promise<SessionPayload> {

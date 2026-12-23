@@ -3,25 +3,27 @@
 import { useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Gauge, LayoutGrid, ListTree, Menu, Palette, Tags, Users, X } from "lucide-react";
+import { Gauge, LayoutGrid, ListTree, Menu, Palette, Tags, X } from "lucide-react";
 import clsx from "clsx";
 import { LogoutButton } from "@/components/LogoutButton";
 import { Logo } from "@/components/Logo";
 
 // Um único array — todos os itens com o mesmo tratamento (ícone + rótulo),
-// incluindo "Utilizadores": antes vivia à parte, como botão só-ícone
+// sem exceções: "Utilizadores" vivia antes à parte, como botão só-ícone
 // misturado com o nome/sair, o que quebrava a coerência visual do menu.
 const links = [
   { href: "/", label: "Início", icon: LayoutGrid },
   { href: "/historico", label: "Histórico", icon: ListTree },
   { href: "/metricas", label: "Métricas", icon: Gauge },
   { href: "/categorias", label: "Categorias", icon: Tags },
-  { href: "/settings/users", label: "Utilizadores", icon: Users },
+  // "Utilizadores" (raramente usado) vive dentro de Preferências — ver isActive
   { href: "/preferencias", label: "Preferências", icon: Palette },
 ];
 
 function isActive(pathname: string, href: string) {
-  return href === "/" ? pathname === "/" : pathname.startsWith(href);
+  if (href === "/") return pathname === "/";
+  if (href === "/preferencias") return pathname.startsWith(href) || pathname.startsWith("/settings");
+  return pathname.startsWith(href);
 }
 
 export function Nav({ userName }: { userName: string }) {

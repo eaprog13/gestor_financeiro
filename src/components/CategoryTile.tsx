@@ -6,6 +6,9 @@ import { updateCategory, type CategoryFormState } from "@/app/actions";
 import { ICON_MAP, ICON_OPTIONS, COLOR_OPTIONS } from "@/lib/icons";
 import { CategoryIcon } from "@/components/CategoryIcon";
 import { DeleteCategoryButton } from "@/components/DeleteCategoryButton";
+import { BudgetInput } from "@/components/BudgetInput";
+import { useToast } from "@/components/feedback/Toaster";
+import { formatCurrency } from "@/lib/format";
 import type { Category } from "@/core/types";
 
 const idleState: CategoryFormState = { status: "idle" };
@@ -23,6 +26,7 @@ export function CategoryTile({ category }: { category: Category }) {
   const [color, setColor] = useState(category.color);
   const [error, setError] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
+  const avisar = useToast();
 
   function cancelar() {
     setIcon(category.icon);
@@ -40,6 +44,7 @@ export function CategoryTile({ category }: { category: Category }) {
       const result = await updateCategory(category.id, idleState, formData);
       if (result.status === "success") {
         setEditing(false);
+        avisar({ message: result.message ?? "Categoria atualizada." });
       } else {
         setError(result.message ?? "Não foi possível guardar a categoria.");
       }
@@ -50,7 +55,12 @@ export function CategoryTile({ category }: { category: Category }) {
     return (
       <div className="flex items-center gap-2 rounded-2xl border border-border bg-surface p-3">
         <CategoryIcon icon={category.icon} color={category.color} size={16} />
-        <span className="min-w-0 flex-1 truncate text-sm font-medium">{category.name}</span>
+        <span className="min-w-0 flex-1">
+          <span className="block truncate text-sm font-medium">{category.name}</span>
+          {category.budget ? (
+            <span className="block truncate text-[11px] text-foreground-muted">{formatCurrency(category.budget)}/mês</span>
+          ) : null}
+        </span>
         <button
           type="button"
           aria-label={`Editar categoria: ${category.name}`}
@@ -67,7 +77,7 @@ export function CategoryTile({ category }: { category: Category }) {
   return (
     <form
       onSubmit={handleSubmit}
-      className="col-span-full flex flex-col gap-4 rounded-2xl border border-accent bg-surface p-4 sm:p-5"
+      className="animate-entrada col-span-full flex flex-col gap-4 rounded-2xl border border-accent bg-surface p-4 sm:p-5"
     >
       <div className="flex items-center justify-between">
         <h2 className="text-sm font-semibold">Editar categoria</h2>
@@ -95,6 +105,8 @@ export function CategoryTile({ category }: { category: Category }) {
           className="rounded-lg border border-border bg-surface px-3 py-2 text-sm outline-none focus:border-accent"
         />
       </label>
+
+      <BudgetInput defaultValue={category.budget} />
 
       <div>
         <p className="mb-1.5 text-xs font-medium text-foreground-muted">Ícone</p>

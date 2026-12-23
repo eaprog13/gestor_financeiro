@@ -1,19 +1,20 @@
-import { getCategories } from "@/lib/data";
+import { getCategories, getRecurring } from "@/lib/data";
 import { CategoryTile } from "@/components/CategoryTile";
 import { NewCategoryForm } from "@/components/NewCategoryForm";
+import { RecurringManager } from "@/components/RecurringManager";
 
 export const dynamic = "force-dynamic";
 
 export default async function CategoriasPage() {
-  const categories = await getCategories();
+  const [categories, recurring] = await Promise.all([getCategories(), getRecurring()]);
 
   return (
     <div className="flex flex-col gap-5">
-      <div>
+      <div className="animate-entrada">
         <h1 className="text-xl font-semibold">Categorias</h1>
         <p className="text-sm text-foreground-muted">
           As categorias base estão sempre disponíveis. Cria as tuas para casos
-          específicos.
+          específicos e, no lápis, dá a cada uma um orçamento mensal.
         </p>
       </div>
 
@@ -24,6 +25,8 @@ export default async function CategoriasPage() {
       </div>
 
       <NewCategoryForm />
+
+      <RecurringManager recurring={recurring} categories={categories} />
     </div>
   );
 }

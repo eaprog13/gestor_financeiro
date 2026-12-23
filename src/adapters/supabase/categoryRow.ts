@@ -12,6 +12,9 @@ export type LinhaCategoria = {
   color: string;
   is_default: boolean;
   sort_order: number;
+  // numeric no Postgres pode chegar como string; ausente se a coluna ainda
+  // não existir (schema.sql por aplicar) — tratado como "sem orçamento".
+  budget?: number | string | null;
   created_at: string;
 };
 
@@ -23,6 +26,7 @@ export function paraCategoria(linha: LinhaCategoria): Category {
     color: linha.color,
     isDefault: linha.is_default,
     order: linha.sort_order,
+    budget: linha.budget === null || linha.budget === undefined ? null : Number(linha.budget),
     createdAt: new Date(linha.created_at),
   };
 }

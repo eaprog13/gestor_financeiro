@@ -27,11 +27,13 @@ drop policy if exists "expenses: membros autenticados têm acesso total" on publ
 alter table public.profiles   enable row level security;
 alter table public.categories enable row level security;
 alter table public.expenses   enable row level security;
+alter table public.recurring_expenses enable row level security;
 
 -- ── Sem privilégios para as chaves públicas ─────────────────────────────
 revoke all on table public.profiles   from anon, authenticated;
 revoke all on table public.categories from anon, authenticated;
 revoke all on table public.expenses   from anon, authenticated;
+revoke all on table public.recurring_expenses from anon, authenticated;
 
 -- tabelas futuras neste esquema também nascem fechadas
 alter default privileges in schema public revoke all on tables from anon, authenticated;

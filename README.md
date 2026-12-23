@@ -1,8 +1,11 @@
 # Gastos — Gestor Financeiro
 
 Aplicação de gestão de despesas do dia a dia: registo rápido por categoria
-(Supermercado, Farmácia, Gasolina, Eletricidade, Gás, ...), histórico
-filtrável e métricas (diário/semanal/mensal/anual, comparação ano a ano).
+(Supermercado, Farmácia, Gasolina, Eletricidade, Gás, ...), despesas fixas
+(renda, luz...) registadas com um toque, orçamento mensal por categoria
+("podes gastar X €/dia"), histórico filtrável (por mês, categoria, pessoa)
+com edição de cada despesa e exportação para CSV, e métricas
+(diário/semanal/mensal/anual, comparação ano a ano, por pessoa).
 Pensada para a família aceder de qualquer lado (telemóvel/PC) através de um
 link — ver "Deploy".
 
@@ -64,8 +67,12 @@ do Supabase:
 2. **SQL Editor** → corre, por esta ordem:
    - `supabase/schema.sql` — tabelas (`profiles`, `categories`, `expenses`),
      índices, RLS, trigger que cria o perfil ao criar um utilizador.
-   - `supabase/policies.sql` — RLS: dados partilhados por toda a família
-     (qualquer autenticado lê/escreve tudo).
+     Idempotente: depois de atualizar a app, volta a corrê-lo para criar as
+     colunas e tabelas novas (ex.: `categories.budget`, `expenses.created_by`,
+     `recurring_expenses`). **Sem isto a app dá erro ao ler as despesas.**
+   - `supabase/policies.sql` — base de dados fechada às chaves públicas
+     (`anon`/`authenticated` sem acesso nenhum): só o servidor da app lê e
+     escreve, com a chave `service_role`.
    - `supabase/seed.sql` — categorias base (idempotente).
 3. **Project Settings → API** → copia `URL`, `anon public key` e
    `service_role key` para `.env` (ver `.env.example`).
@@ -231,3 +238,16 @@ Cron Job semanal que faça um pedido leve à app só para a manter acordada.
 - As categorias base (`is_default`) não podem ser apagadas, para a app nunca
   ficar sem opções no registo rápido; podes sempre acrescentar as tuas.
 - Uma categoria só é apagável se não tiver despesas associadas.
+- Tocar numa despesa (início ou histórico) abre a edição; apagar não pede
+  confirmação, mas o aviso que aparece tem "Anular" durante alguns segundos.
+- As comparações das Métricas são sempre "até ao mesmo ponto" (este mês até
+  dia 15 vs. o mês passado até dia 15) e as médias só contam os períodos que
+  já tinham dados — no primeiro ano de uso não há falsos alarmes.
+- Despesas fixas (em Categorias → "Despesas fixas"): a app nunca as cria
+  sozinha; o início mostra as que faltam registar este mês. Na projeção do
+  mês e no orçamento, o fixo conta uma vez (o registado e o que falta) e só
+  o variável segue o ritmo diário.
+- "Hoje" e "este mês" são sempre os de Portugal (`src/lib/tempo.ts`), mesmo
+  com o servidor em UTC.
+- A exportação CSV (botão no Histórico) leva os filtros que estão no ecrã;
+  separador `;` e vírgula decimal, para o Excel em português.

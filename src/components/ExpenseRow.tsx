@@ -1,7 +1,10 @@
-import { Flame } from "lucide-react";
+"use client";
+
+import { ChevronRight, Flame, Repeat } from "lucide-react";
 import clsx from "clsx";
 import { CategoryIcon } from "@/components/CategoryIcon";
-import { DeleteExpenseButton } from "@/components/DeleteExpenseButton";
+import { MemberAvatar } from "@/components/MemberAvatar";
+import { useExpenseEditor } from "@/components/expenses/ExpenseEditor";
 import { formatCurrency, formatDate } from "@/lib/format";
 import type { Category, Expense } from "@/core/types";
 import type { ExpenseTier } from "@/lib/metrics";
@@ -32,36 +35,81 @@ const TIER_STYLE: Record<ExpenseTier, { label: string; wash: string; text: strin
   normal: null,
 };
 
+/**
+ * Uma despesa numa lista. A linha inteira é um botão: tocar abre a folha de
+ * edição (ExpenseEditor, no layout), onde também se apaga — um alvo de
+ * toque grande em vez do pequeno caixote do lixo que havia antes.
+ */
 export function ExpenseRow({
   expense,
   showDate = false,
 }: {
-  expense: Expense & { category: Category; tier?: ExpenseTier };
+  expense: Expense & { category: Category; tier?: ExpenseTier; author?: { id: string; name: string } | null };
   showDate?: boolean;
 }) {
+  const editar = useExpenseEditor();
   const style = TIER_STYLE[expense.tier ?? "normal"];
+  const detalhe = [showDate ? formatDate(expense.date) : null, expense.note].filter(Boolean).join(" · ");
+  const autor = expense.author ?? null;
 
   return (
-    <div className={clsx("flex items-center gap-3 rounded-lg py-2.5", style && ["-mx-2 px-2", style.wash])}>
-      <CategoryIcon icon={expense.category.icon} color={expense.category.color} size={16} />
-      <div className="min-w-0 flex-1">
-        <p className="truncate text-sm font-medium">{expense.category.name}</p>
-        <p className="truncate text-xs text-foreground-muted">
-          {[showDate ? formatDate(expense.date) : null, expense.note].filter(Boolean).join(" · ") || "—"}
+    <button
+      type="button"
+      onClick={() =>
+        editar({
+          id: expense.id,
+          amount: expense.amount,
+          date: expense.date,
+          note: expense.note,
+          categoryId: expense.categoryId,
+        })
+      }
+      aria-label={`Editar despesa: ${expense.category.name}, ${formatCurrency(expense.amount)}${detalhe ? `, ${detalhe}` : ""}${
+        autor ? `, registada por ${autor.name}` : ""
+      }`}
+      className={clsx(
+        "group -mx-2 flex w-[calc(100%+1rem)] items-center gap-3 rounded-lg px-2 py-2.5 text-left transition-colors hover:bg-surface-muted active:scale-[0.99]",
+        style?.wash,
+      )}
+    >
+      {/* ícone da categoria com a inicial de quem registou "colada" no canto */}
+      <span className="relative shrink-0">
+        <CategoryIcon icon={expense.category.icon} color={expense.category.color} size={16} />
+        {autor && (
+          <MemberAvatar
+            id={autor.id}
+            name={autor.name}
+            size={15}
+            className="absolute -bottom-1 -right-1 ring-2 ring-surface"
+          />
+        )}
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="flex items-center gap-1.5">
+          <span className="truncate text-sm font-medium">{expense.category.name}</span>
+          {expense.recurringId && (
+            <span className="inline-flex shrink-0 items-center gap-0.5 rounded-full bg-surface-muted px-1.5 py-px text-[10px] font-medium text-foreground-muted">
+              <Repeat size={9} aria-hidden /> fixa
+            </span>
+          )}
+        </span>
+        <span className="block truncate text-xs text-foreground-muted">
+          {detalhe || "—"}
           {style && (
-            <span className={clsx("ml-1.5 inline-flex items-center gap-0.5 font-medium text-flag")}>
+            <span className="ml-1.5 inline-flex items-center gap-0.5 font-medium text-flag">
               <Flame size={11} className={style.flame} /> {style.label}
             </span>
           )}
-        </p>
-      </div>
+        </span>
+      </span>
       <span className={clsx("shrink-0 text-sm tabular-nums", style ? style.text : "font-semibold")}>
         {formatCurrency(expense.amount)}
       </span>
-      <DeleteExpenseButton
-        id={expense.id}
-        label={`${expense.category.name} — ${formatCurrency(expense.amount)}`}
+      <ChevronRight
+        size={16}
+        aria-hidden
+        className="shrink-0 text-foreground-muted/50 transition-transform group-hover:translate-x-0.5 group-hover:text-foreground-muted"
       />
-    </div>
+    </button>
   );
 }

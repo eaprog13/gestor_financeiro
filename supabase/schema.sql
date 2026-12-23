@@ -57,6 +57,12 @@ create table if not exists public.categories (
 
 comment on table public.categories is 'Categorias de despesa (ex: Supermercado, Farmácia, Gasolina...).';
 
+-- Orçamento mensal (euros) por categoria — opcional (null = sem orçamento).
+-- O orçamento total do mês, no dashboard, é a soma dos das categorias.
+-- Idempotente: quem já tinha a tabela só precisa de voltar a correr o ficheiro.
+alter table public.categories add column if not exists budget numeric(12, 2)
+  check (budget is null or budget > 0);
+
 -- ── Despesas ────────────────────────────────────────────────────────────
 create table if not exists public.expenses (
   id          uuid primary key default gen_random_uuid(),
@@ -77,10 +83,43 @@ comment on table public.expenses is 'Uma despesa individual, associada a uma cat
 create index if not exists expenses_date_idx on public.expenses (date);
 create index if not exists expenses_category_idx on public.expenses (category_id);
 
+-- Quem registou a despesa (os dados são partilhados pela família, mas cada
+-- despesa sabe de quem veio). null nas despesas antigas e se a conta for
+-- apagada — a despesa fica, só perde o autor.
+alter table public.expenses add column if not exists created_by uuid
+  references auth.users (id) on delete set null;
+
+-- ── Despesas fixas ──────────────────────────────────────────────────────
+-- Renda, luz, ginásio... — o que se repete todos os meses. A app NÃO as cria
+-- sozinha: mostra no início as que faltam registar este mês e regista-as
+-- com um toque (ver src/components/RecurringCard.tsx). Assim nada aparece
+-- "por magia" e um mês diferente (renda mais cara, mês sem ginásio) não
+-- obriga a apagar nada.
+create table if not exists public.recurring_expenses (
+  id            uuid primary key default gen_random_uuid(),
+  category_id   uuid not null references public.categories (id) on delete cascade,
+  amount        numeric(12, 2) not null check (amount > 0),
+  note          text check (note is null or char_length(note) <= 200),
+  -- dia do mês em que costuma ser paga (1–28: existe em todos os meses)
+  day_of_month  integer not null check (day_of_month between 1 and 28),
+  created_at    timestamptz not null default now()
+);
+
+comment on table public.recurring_expenses is 'Despesas fixas mensais (renda, luz...) a registar com um toque.';
+
+-- A despesa registada a partir de uma fixa aponta para ela: é assim que se
+-- sabe que a deste mês "já está". Apagar a fixa não apaga o histórico.
+alter table public.expenses add column if not exists recurring_id uuid
+  references public.recurring_expenses (id) on delete set null;
+
+create index if not exists expenses_recurring_idx on public.expenses (recurring_id);
+create index if not exists recurring_expenses_category_idx on public.recurring_expenses (category_id);
+
 -- ── Row Level Security ──────────────────────────────────────────────────
 alter table public.profiles  enable row level security;
 alter table public.categories enable row level security;
 alter table public.expenses   enable row level security;
+alter table public.recurring_expenses enable row level security;
 
 -- ── Trigger: criar perfil automaticamente ao criar um utilizador ──────
 -- O admin cria o utilizador via Supabase Admin API (auth.admin.createUser),

@@ -1,5 +1,9 @@
 import type { Dependencias } from "@/core/deps";
 import type { Category } from "@/core/types";
+import type { CategoryFields } from "@/core/ports/repositories";
+
+/** Como CategoryFields, mas o orçamento é opcional (sem ele = sem orçamento). */
+type DadosCategoria = Omit<CategoryFields, "budget"> & { budget?: number | null };
 
 export type ResultadoCriarCategoria =
   | { ok: true; category: Category }
@@ -7,7 +11,7 @@ export type ResultadoCriarCategoria =
 
 export async function criarCategoria(
   dependencias: Dependencias,
-  dados: { name: string; icon: string; color: string }
+  dados: DadosCategoria
 ): Promise<ResultadoCriarCategoria> {
   const existing = await dependencias.categorias.obterPorNome(dados.name);
   if (existing) {
@@ -15,7 +19,7 @@ export async function criarCategoria(
   }
 
   const order = await dependencias.categorias.contar();
-  const category = await dependencias.categorias.criar({ ...dados, order });
+  const category = await dependencias.categorias.criar({ ...dados, budget: dados.budget ?? null, order });
   return { ok: true, category };
 }
 
@@ -26,7 +30,7 @@ export type ResultadoAtualizarCategoria =
 export async function atualizarCategoria(
   dependencias: Dependencias,
   id: string,
-  dados: { name: string; icon: string; color: string }
+  dados: DadosCategoria
 ): Promise<ResultadoAtualizarCategoria> {
   const category = await dependencias.categorias.obterPorId(id);
   if (!category) {
@@ -41,7 +45,7 @@ export async function atualizarCategoria(
     return { ok: false, message: "Já existe uma categoria com esse nome." };
   }
 
-  const updated = await dependencias.categorias.atualizar(id, dados);
+  const updated = await dependencias.categorias.atualizar(id, { ...dados, budget: dados.budget ?? null });
   return { ok: true, category: updated };
 }
 

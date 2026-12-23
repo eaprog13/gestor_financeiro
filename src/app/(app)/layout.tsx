@@ -1,6 +1,8 @@
 import { redirect } from "next/navigation";
 import { getSession } from "@/lib/auth/session";
-import { obterContentor } from "@/composition/container";
+import { getCategories, getCurrentProfile } from "@/lib/data";
+import { ToastProvider } from "@/components/feedback/Toaster";
+import { ExpenseEditorProvider } from "@/components/expenses/ExpenseEditor";
 import { resolveTheme } from "@/lib/theme";
 import { resolveColorScheme } from "@/lib/colorScheme";
 import { Nav } from "@/components/Nav";
@@ -17,7 +19,9 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   // --accent para esta pessoa; páginas fora do grupo (app) (login,
   // forgot-password) ficam com a cor por defeito, o que está bem — ainda
   // ninguém autenticou para haver preferência a aplicar.
-  const perfil = await obterContentor().perfis.obterPorId(session.sub);
+  // getCurrentProfile e getCategories são partilhados (cache) com a página
+  // deste mesmo pedido — não há leituras repetidas por estarem nos dois.
+  const [perfil, categories] = await Promise.all([getCurrentProfile(), getCategories()]);
   const tema = resolveTheme(perfil?.theme ?? "");
   // "system" não escreve o atributo — o CSS já segue prefers-color-scheme
   // por defeito (ver globals.css); só "light"/"dark" precisam de o forçar.
@@ -50,8 +54,12 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         }
         div[data-theme="${tema.id}"][data-mode="dark"] { --accent: ${tema.dark}; }
       `}</style>
-      <Nav userName={session.name} />
-      <main className="mx-auto w-full max-w-3xl flex-1 px-4 py-6 sm:px-6 sm:py-10">{children}</main>
+      <ToastProvider>
+        <ExpenseEditorProvider categories={categories}>
+          <Nav userName={session.name} />
+          <main className="mx-auto w-full max-w-3xl flex-1 px-4 py-6 pb-24 sm:px-6 sm:py-10 sm:pb-24">{children}</main>
+        </ExpenseEditorProvider>
+      </ToastProvider>
     </div>
   );
 }
