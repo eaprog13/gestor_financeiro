@@ -1,6 +1,7 @@
 import { ArrowDownRight, ArrowUpRight, Minus } from "lucide-react";
 import clsx from "clsx";
 import { formatPercent } from "@/lib/format";
+import { AnimatedNumber } from "@/components/motion/AnimatedNumber";
 import type { Delta } from "@/lib/metrics";
 
 /**
@@ -15,14 +16,17 @@ export function KpiCard({
   delta,
 }: {
   label: string;
-  value: string;
+  /** Em euros — conta até ao valor novo quando muda (AnimatedNumber). */
+  value: number;
   sub: string;
   delta?: Delta;
 }) {
   return (
     <div className="min-w-0 rounded-2xl border border-border bg-surface p-4 sm:p-5">
       <p className="truncate text-xs font-medium text-foreground-muted">{label}</p>
-      <p className="mt-1 truncate text-2xl font-semibold tracking-tight">{value}</p>
+      <p className="mt-1 truncate text-2xl font-semibold tracking-tight tabular-nums">
+        <AnimatedNumber value={value} />
+      </p>
       {/* "sub" (ex.: "vs mês passado") cortava a meio da palavra mesmo com
           espaço de sobra no cartão — troca para "quebra se precisar" em
           vez de "corta sempre". */}

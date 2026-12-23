@@ -23,7 +23,8 @@ export function CategoryViewPicker({
   const [isPending, startTransition] = useTransition();
 
   function escolher(view: string) {
-    router.replace(`${pathname}?view=${view}`);
+    // scroll: false — sem isto, mudar a vista atirava a página para o topo
+    router.replace(`${pathname}?view=${view}`, { scroll: false });
     startTransition(() => {
       updateCategoryView(view);
     });

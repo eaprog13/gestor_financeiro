@@ -1,10 +1,11 @@
 "use client";
 
-import { useEffect, useState, useTransition, type FormEvent } from "react";
-import { Pencil, Plus, Repeat, Trash2, X } from "lucide-react";
+import { useState, useTransition, type FormEvent } from "react";
+import { Pencil, Plus, Repeat, X } from "lucide-react";
 import clsx from "clsx";
 import { createRecurring, deleteRecurring, updateRecurring } from "@/app/recurringActions";
 import { CategoryIcon } from "@/components/CategoryIcon";
+import { ConfirmDeleteButton } from "@/components/ConfirmDeleteButton";
 import { useToast } from "@/components/feedback/Toaster";
 import { formatCurrency } from "@/lib/format";
 import type { Category, RecurringExpense } from "@/core/types";
@@ -13,8 +14,8 @@ const DIAS = Array.from({ length: 28 }, (_, i) => i + 1);
 
 /**
  * Lista e formulário das despesas fixas (secção de /categorias). Apagar pede
- * um segundo toque no mesmo botão ("Confirmar?"), em vez de uma caixa de
- * diálogo — apagar uma fixa não apaga as despesas já registadas.
+ * um segundo toque (ConfirmDeleteButton) — e não apaga as despesas já
+ * registadas a partir dela.
  */
 export function RecurringManager({ recurring, categories }: { recurring: RecurringExpense[]; categories: Category[] }) {
   const [aEditar, setAEditar] = useState<string | "nova" | null>(null);
@@ -66,33 +67,14 @@ export function RecurringManager({ recurring, categories }: { recurring: Recurri
 }
 
 function RecurringRow({ fixa, category, onEditar }: { fixa: RecurringExpense; category: Category; onEditar: () => void }) {
-  const [confirmar, setConfirmar] = useState(false);
-  const [aApagar, iniciar] = useTransition();
   const avisar = useToast();
-
-  // o "Confirmar?" desaparece sozinho se ninguém lhe tocar
-  useEffect(() => {
-    if (!confirmar) return;
-    const temporizador = setTimeout(() => setConfirmar(false), 3000);
-    return () => clearTimeout(temporizador);
-  }, [confirmar]);
-
-  function apagar() {
-    if (!confirmar) {
-      setConfirmar(true);
-      return;
-    }
-    iniciar(async () => {
-      const resultado = await deleteRecurring(fixa.id);
-      avisar(resultado.ok ? { message: "Despesa fixa apagada." } : { message: "Não foi possível apagar.", tone: "error" });
-    });
-  }
+  const nome = fixa.note ?? category.name;
 
   return (
     <li className="flex items-center gap-3 py-2.5">
       <CategoryIcon icon={category.icon} color={category.color} size={14} />
       <div className="min-w-0 flex-1">
-        <p className="truncate text-sm font-medium">{fixa.note ?? category.name}</p>
+        <p className="truncate text-sm font-medium">{nome}</p>
         <p className="truncate text-xs text-foreground-muted">
           Dia {fixa.dayOfMonth} · {category.name}
         </p>
@@ -101,23 +83,18 @@ function RecurringRow({ fixa, category, onEditar }: { fixa: RecurringExpense; ca
       <button
         type="button"
         onClick={onEditar}
-        aria-label={`Editar despesa fixa: ${fixa.note ?? category.name}`}
+        aria-label={`Editar despesa fixa: ${nome}`}
         className="rounded-lg p-2 text-foreground-muted transition-colors hover:bg-surface-muted hover:text-accent"
       >
         <Pencil size={14} />
       </button>
-      <button
-        type="button"
-        onClick={apagar}
-        disabled={aApagar}
-        aria-label={confirmar ? "Confirmar: apagar despesa fixa" : `Apagar despesa fixa: ${fixa.note ?? category.name}`}
-        className={clsx(
-          "rounded-lg p-2 text-xs font-semibold transition-all disabled:opacity-50",
-          confirmar ? "animate-selo bg-danger/10 px-2.5 text-danger" : "text-foreground-muted hover:bg-surface-muted hover:text-danger",
-        )}
-      >
-        {confirmar ? "Confirmar?" : <Trash2 size={14} />}
-      </button>
+      <ConfirmDeleteButton
+        label={`Apagar despesa fixa: ${nome}`}
+        onConfirm={async () => {
+          const resultado = await deleteRecurring(fixa.id);
+          avisar(resultado.ok ? { message: "Despesa fixa apagada." } : { message: "Não foi possível apagar.", tone: "error" });
+        }}
+      />
     </li>
   );
 }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { FornecedorAutenticacao, LimitadorTentativas, UtilizadorAutenticado } from "@/core/ports/auth";
-import { abrirRecuperacao, entrar, mudarPassword, pedirRecuperacao, sessaoValida } from "@/core/services/authService";
+import { abrirRecuperacao, entrar, mudarPassword, pedirRecuperacao, sessaoDoToken, sessaoValida } from "@/core/services/authService";
 
 const MEMBRO: UtilizadorAutenticado = { id: "u1", email: "ana@x.pt", name: "Ana", membro: true };
 const ESTRANHO: UtilizadorAutenticado = { id: "u2", email: "intruso@x.pt", name: "Intruso", membro: false };
@@ -12,6 +12,7 @@ function fornecedorFalso(conta: UtilizadorAutenticado = MEMBRO, sessaoInicial: U
   let password = "Certa-1234";
   const autenticacao: FornecedorAutenticacao = {
     utilizadorAtual: async () => sessao,
+    utilizadorDoToken: async () => sessao,
     entrar: async (email, tentativa) => {
       chamadas.push(`entrar:${email}`);
       if (email !== conta.email || tentativa !== password) return null;
@@ -187,5 +188,17 @@ describe("abrirRecuperacao", () => {
     const { autenticacao, sessaoAtual } = fornecedorFalso(ESTRANHO);
     expect(await abrirRecuperacao(autenticacao, "codigo-valido")).toBeNull();
     expect(sessaoAtual()).toBeNull();
+  });
+});
+
+describe("sessaoDoToken", () => {
+  it("só aceita a sessão do token se for de um membro", async () => {
+    const membro = { id: "1", email: "a@b.pt", name: "A", membro: true };
+    const naoMembro = { ...membro, membro: false };
+    const com = (utilizador: typeof membro | null) => ({ utilizadorDoToken: async () => utilizador }) as unknown as FornecedorAutenticacao;
+
+    expect(await sessaoDoToken(com(membro))).toEqual(membro);
+    expect(await sessaoDoToken(com(naoMembro))).toBeNull();
+    expect(await sessaoDoToken(com(null))).toBeNull();
   });
 });

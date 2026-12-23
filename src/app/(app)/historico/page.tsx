@@ -1,4 +1,6 @@
+import { ViewTransition } from "react";
 import Link from "next/link";
+import Form from "next/form";
 import { Download, SearchX } from "lucide-react";
 import { getHistory, groupByDay } from "@/lib/data";
 import { ExpenseRow } from "@/components/ExpenseRow";
@@ -27,6 +29,7 @@ export default async function HistoricoPage({
 
   // A exportação leva exatamente os filtros que estão no ecrã ("month=" vazio = todos os meses).
   const exportar = new URLSearchParams({ month: filtros.month ?? "" });
+  const chaveFiltros = [filtros.month, filtros.categoryId, filtros.member, filtros.search].join("|");
   if (filtros.categoryId) exportar.set("categoryId", filtros.categoryId);
   if (filtros.member) exportar.set("member", filtros.member);
   if (filtros.search) exportar.set("search", filtros.search);
@@ -56,10 +59,12 @@ export default async function HistoricoPage({
         )}
       </div>
 
-      <form
-        method="get"
-        className="animate-entrada flex flex-wrap items-end gap-2 rounded-2xl border border-border bg-surface p-3"
-        style={{ animationDelay: "60ms" }}
+      {/* key: com navegação no cliente os campos guardavam o valor antigo
+          ("Limpar" não os limpava) — assim voltam a ler os filtros do URL */}
+      <Form
+        key={`filtros-${chaveFiltros}`}
+        action="/historico"
+        className="flex flex-wrap items-end gap-2 rounded-2xl border border-border bg-surface p-3"
       >
         <label className="flex flex-col gap-1 text-xs font-medium text-foreground-muted">
           Mês
@@ -125,38 +130,41 @@ export default async function HistoricoPage({
         >
           Limpar
         </Link>
-      </form>
+      </Form>
 
-      {groups.length === 0 ? (
-        <div className="animate-entrada flex flex-col items-center gap-2 rounded-2xl border border-border bg-surface p-8 text-center text-sm text-foreground-muted">
-          <SearchX size={22} aria-hidden className="text-foreground-muted/60" />
-          Nenhuma despesa encontrada com estes filtros.
-        </div>
-      ) : (
-        <div className="flex flex-col gap-4">
-          {groups.map((group, index) => {
-            const totalDia = group.items.reduce((sum, expense) => sum + expense.amount, 0);
-            return (
-              <section
-                key={group.day.toISOString()}
-                className="animate-entrada rounded-2xl border border-border bg-surface p-4 sm:p-5"
-                // só os primeiros dias entram em cascata; o resto aparece logo
-                style={{ animationDelay: `${Math.min(index, 6) * 40 + 100}ms` }}
-              >
-                <h2 className="mb-1 flex items-baseline justify-between gap-2 text-xs font-semibold uppercase tracking-wide text-foreground-muted">
-                  <span>{formatDayHeading(group.day)}</span>
-                  <span className="tabular-nums normal-case tracking-normal">{formatCurrency(totalDia)}</span>
-                </h2>
-                <div className="divide-y divide-border">
-                  {group.items.map((expense) => (
-                    <ExpenseRow key={expense.id} expense={expense} />
-                  ))}
-                </div>
-              </section>
-            );
-          })}
-        </div>
-      )}
+      {/* filtrar troca só a lista (crossfade no mesmo sítio); o formulário fica quieto */}
+      <ViewTransition key={`lista-${chaveFiltros}`} enter="troca" exit="troca" default="none">
+        {groups.length === 0 ? (
+          <div className="animate-entrada flex flex-col items-center gap-2 rounded-2xl border border-border bg-surface p-8 text-center text-sm text-foreground-muted">
+            <SearchX size={22} aria-hidden className="text-foreground-muted/60" />
+            Nenhuma despesa encontrada com estes filtros.
+          </div>
+        ) : (
+          <div className="flex flex-col gap-4">
+            {groups.map((group, index) => {
+              const totalDia = group.items.reduce((sum, expense) => sum + expense.amount, 0);
+              return (
+                <section
+                  key={group.day.toISOString()}
+                  className="animate-entrada rounded-2xl border border-border bg-surface p-4 sm:p-5"
+                  // só os primeiros dias entram em cascata; o resto aparece logo
+                  style={{ animationDelay: `${Math.min(index, 6) * 40 + 100}ms` }}
+                >
+                  <h2 className="mb-1 flex items-baseline justify-between gap-2 text-xs font-semibold uppercase tracking-wide text-foreground-muted">
+                    <span>{formatDayHeading(group.day)}</span>
+                    <span className="tabular-nums normal-case tracking-normal">{formatCurrency(totalDia)}</span>
+                  </h2>
+                  <div className="divide-y divide-border">
+                    {group.items.map((expense) => (
+                      <ExpenseRow key={expense.id} expense={expense} />
+                    ))}
+                  </div>
+                </section>
+              );
+            })}
+          </div>
+        )}
+      </ViewTransition>
     </div>
   );
 }

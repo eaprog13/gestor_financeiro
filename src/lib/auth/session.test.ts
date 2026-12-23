@@ -21,7 +21,10 @@ vi.mock("next/headers", () => ({
 }));
 
 vi.mock("@/composition/autenticacaoPedido", () => ({
-  autenticacaoDoPedido: async () => ({ utilizadorAtual: async () => utilizadorDoFornecedor }),
+  autenticacaoDoPedido: async () => ({
+    utilizadorAtual: async () => utilizadorDoFornecedor,
+    utilizadorDoToken: async () => utilizadorDoFornecedor,
+  }),
 }));
 
 const { getSession, requireSession } = await import("./session");

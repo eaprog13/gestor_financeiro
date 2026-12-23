@@ -6,12 +6,24 @@ import clsx from "clsx";
 import { subDays } from "date-fns";
 import { createExpense, deleteExpense, type ExpenseFormState } from "@/app/actions";
 import { CategoryIcon } from "@/components/CategoryIcon";
-import { CategoryGrid } from "@/components/CategoryGrid";
+import dynamic from "next/dynamic";
 import { useToast } from "@/components/feedback/Toaster";
 import { toDateInputValue } from "@/lib/format";
 import type { Category } from "@/core/types";
 
 const idleState: ExpenseFormState = { status: "idle" };
+
+// O arrastar (dnd-kit) só é preciso no modo "Reordenar", raramente usado:
+// carregado só quando se entra nele, em vez de pesar no JavaScript do início.
+const CategoryGrid = dynamic(() => import("@/components/CategoryGrid").then((m) => m.CategoryGrid), {
+  loading: () => (
+    <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
+      {Array.from({ length: 8 }, (_, i) => (
+        <div key={i} className="esqueleto h-[4.5rem] rounded-xl" />
+      ))}
+    </div>
+  ),
+});
 
 /**
  * Registo rápido: tocar na categoria → valor → Guardar. Depois de guardar

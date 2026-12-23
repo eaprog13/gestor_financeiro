@@ -1,29 +1,23 @@
 "use client";
 
-import { useTransition } from "react";
-import { Trash2 } from "lucide-react";
 import { deleteCategory } from "@/app/actions";
+import { ConfirmDeleteButton } from "@/components/ConfirmDeleteButton";
+import { useToast } from "@/components/feedback/Toaster";
 
 export function DeleteCategoryButton({ id, name }: { id: string; name: string }) {
-  const [isPending, startTransition] = useTransition();
+  const avisar = useToast();
 
   return (
-    <button
-      type="button"
-      disabled={isPending}
-      aria-label={`Apagar categoria: ${name}`}
-      onClick={() => {
-        if (!confirm(`Apagar a categoria "${name}"?`)) return;
-        startTransition(async () => {
-          const result = await deleteCategory(id);
-          if (!result.ok) {
-            alert(result.message ?? "Não foi possível apagar a categoria.");
-          }
-        });
+    <ConfirmDeleteButton
+      label={`Apagar categoria: ${name}`}
+      onConfirm={async () => {
+        const result = await deleteCategory(id);
+        avisar(
+          result.ok
+            ? { message: `Categoria "${name}" apagada.` }
+            : { message: result.message ?? "Não foi possível apagar a categoria.", tone: "error" },
+        );
       }}
-      className="rounded-lg p-1.5 text-foreground-muted transition-colors hover:bg-surface-muted hover:text-danger disabled:opacity-50"
-    >
-      <Trash2 size={14} />
-    </button>
+    />
   );
 }

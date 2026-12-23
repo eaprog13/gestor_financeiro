@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { ExpenseRow } from "@/components/ExpenseRow";
+import { RowTransition } from "@/components/motion/PageTransition";
 import type { Category, Expense } from "@/core/types";
 import type { ExpenseTier } from "@/lib/metrics";
 
@@ -28,7 +29,9 @@ export function RecentExpenses({
       ) : (
         <div className="divide-y divide-border">
           {expenses.map((expense) => (
-            <ExpenseRow key={expense.id} expense={expense} showDate />
+            <RowTransition key={expense.id}>
+              <ExpenseRow expense={expense} showDate />
+            </RowTransition>
           ))}
         </div>
       )}

@@ -1,3 +1,4 @@
+import { ViewTransition } from "react";
 import { redirect } from "next/navigation";
 import { getSession } from "@/lib/auth/session";
 import { getCategories, getCurrentProfile } from "@/lib/data";
@@ -29,37 +30,42 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const modo = colorScheme === "system" ? undefined : colorScheme;
 
   return (
-    <div
-      data-theme={tema.id}
-      data-mode={modo}
-      className="flex min-h-screen flex-1 flex-col bg-background text-foreground"
-    >
-      {/* bg-background/text-foreground aqui — não só no <body> do layout
-          raiz — porque quando data-mode força "light"/"dark" contra o
-          prefers-color-scheme do sistema, as variáveis --background/
-          --foreground ficam diferentes NESTE div (ver globals.css,
-          div[data-mode]); sem pintar o fundo aqui, continuava a
-          aparecer o do <body> por trás (nunca sobrescrito, por estar
-          fora deste grupo de rotas) — texto escuro sobre fundo escuro
-          do body, ilegível. min-h-screen (não min-h-full): html/body
-          não têm height:100% definido, min-h-full ficava sem base para
-          garantir a altura toda do ecrã coberta.
-          Seletor "div[data-theme=...]" (specificity 0,0,1,1) para garantir
-          que ganha ao ":root" de globals.css (0,0,1,0) mesmo se a ordem no
-          documento alguma vez mudar — não depende de vir depois no HTML. */}
-      <style>{`
-        div[data-theme="${tema.id}"] { --accent: ${tema.light}; }
-        @media (prefers-color-scheme: dark) {
-          div[data-theme="${tema.id}"]:not([data-mode="light"]) { --accent: ${tema.dark}; }
-        }
-        div[data-theme="${tema.id}"][data-mode="dark"] { --accent: ${tema.dark}; }
-      `}</style>
-      <ToastProvider>
-        <ExpenseEditorProvider categories={categories}>
-          <Nav userName={session.name} />
-          <main className="mx-auto w-full max-w-3xl flex-1 px-4 py-6 pb-24 sm:px-6 sm:py-10 sm:pb-24">{children}</main>
-        </ExpenseEditorProvider>
-      </ToastProvider>
-    </div>
+    // Só anima quando a cor/modo muda em Preferências (transição "tema"):
+    // a app inteira faz um crossfade das cores antigas para as novas. Em
+    // qualquer outra atualização fica quieta (default="none").
+    <ViewTransition update={{ tema: "tema-troca", default: "none" }} default="none">
+      <div
+        data-theme={tema.id}
+        data-mode={modo}
+        className="flex min-h-screen flex-1 flex-col bg-background text-foreground"
+      >
+        {/* bg-background/text-foreground aqui — não só no <body> do layout
+            raiz — porque quando data-mode força "light"/"dark" contra o
+            prefers-color-scheme do sistema, as variáveis --background/
+            --foreground ficam diferentes NESTE div (ver globals.css,
+            div[data-mode]); sem pintar o fundo aqui, continuava a
+            aparecer o do <body> por trás (nunca sobrescrito, por estar
+            fora deste grupo de rotas) — texto escuro sobre fundo escuro
+            do body, ilegível. min-h-screen (não min-h-full): html/body
+            não têm height:100% definido, min-h-full ficava sem base para
+            garantir a altura toda do ecrã coberta.
+            Seletor "div[data-theme=...]" (specificity 0,0,1,1) para garantir
+            que ganha ao ":root" de globals.css (0,0,1,0) mesmo se a ordem no
+            documento alguma vez mudar — não depende de vir depois no HTML. */}
+        <style>{`
+          div[data-theme="${tema.id}"] { --accent: ${tema.light}; }
+          @media (prefers-color-scheme: dark) {
+            div[data-theme="${tema.id}"]:not([data-mode="light"]) { --accent: ${tema.dark}; }
+          }
+          div[data-theme="${tema.id}"][data-mode="dark"] { --accent: ${tema.dark}; }
+        `}</style>
+        <ToastProvider>
+          <ExpenseEditorProvider categories={categories}>
+            <Nav userName={session.name} />
+            <main className="mx-auto w-full max-w-3xl flex-1 px-4 py-6 pb-24 sm:px-6 sm:py-10 sm:pb-24">{children}</main>
+          </ExpenseEditorProvider>
+        </ToastProvider>
+      </div>
+    </ViewTransition>
   );
 }

@@ -1,5 +1,5 @@
 import { subMonths } from "date-fns";
-import { getCurrentProfile, getDashboardData } from "@/lib/data";
+import { getDashboardData } from "@/lib/data";
 import { formatMonthLabel, toMonthInputValue } from "@/lib/format";
 import { QuickAddPanel } from "@/components/QuickAddPanel";
 import { SummaryCards } from "@/components/SummaryCards";
@@ -16,12 +16,9 @@ export default async function Home({ searchParams }: PageProps<"/">) {
   const params = await searchParams;
   const requestedView = typeof params.view === "string" ? params.view : undefined;
 
-  // Sem "?view" na URL, cai para a preferência guardada em profiles.category_view
-  // (ver CategoryViewPicker/updateCategoryView) — "year" por defeito para quem
-  // ainda não escolheu nada. O perfil já foi lido pelo layout (cache).
-  const perfil = await getCurrentProfile();
-  const view = requestedView ?? perfil?.categoryView ?? "year";
-
+  // Sem "?view" na URL, getDashboardData usa a preferência guardada em
+  // profiles.category_view (ver CategoryViewPicker/updateCategoryView) —
+  // "year" por defeito para quem ainda não escolheu nada.
   const {
     now,
     categories,
@@ -35,7 +32,7 @@ export default async function Home({ searchParams }: PageProps<"/">) {
     recentExpenses,
     recurring,
     budget,
-  } = await getDashboardData(view);
+  } = await getDashboardData(requestedView);
 
   const monthLabel = formatMonthLabel(now);
   const monthOptions = Array.from({ length: 12 }, (_, i) => {

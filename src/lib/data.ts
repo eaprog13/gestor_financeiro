@@ -1,5 +1,6 @@
 import "server-only";
 import { cache } from "react";
+import { redirect } from "next/navigation";
 import { addMonths, addYears, startOfDay, startOfMonth, startOfYear } from "date-fns";
 import { obterContentor } from "@/composition/container";
 import { getSession } from "@/lib/auth/session";
@@ -23,14 +24,38 @@ import type { Category, Expense, ExpenseWithCategory, Profile, RecurringExpense 
 // recomendado nas docs do Next (02-guides/authentication.md). Entre pedidos
 // não há cache nenhuma: cada carregamento lê dados frescos.
 
-export const getCategories = cache((): Promise<Category[]> => obterContentor().categorias.listar());
+/**
+ * Camada de acesso a dados (como recomendado em
+ * node_modules/next/dist/docs/01-app/02-guides/data-security.md): cada
+ * leitura confirma a sessão ela própria, em vez de confiar que o layout já
+ * o fez — os layouts e as páginas renderizam em paralelo, e uma rota nova
+ * que se esquecesse da verificação ficava aberta. Custa quase nada: a
+ * sessão é verificada localmente e fica em cache no pedido (getSession).
+ */
+async function exigirSessao() {
+  if (!(await getSession())) redirect("/login");
+}
+
+export const getCategories = cache(async (): Promise<Category[]> => {
+  await exigirSessao();
+  return obterContentor().categorias.listar();
+});
 
 /** Todas as despesas (paginadas no adapter), por data desc. Uma só leitura por pedido. */
-const getAllExpenses = cache((): Promise<Expense[]> => obterContentor().despesas.listar());
+const getAllExpenses = cache(async (): Promise<Expense[]> => {
+  await exigirSessao();
+  return obterContentor().despesas.listar();
+});
 
-export const getRecurring = cache((): Promise<RecurringExpense[]> => obterContentor().despesasFixas.listar());
+export const getRecurring = cache(async (): Promise<RecurringExpense[]> => {
+  await exigirSessao();
+  return obterContentor().despesasFixas.listar();
+});
 
-export const getUsers = cache((): Promise<Profile[]> => obterContentor().perfis.listar());
+export const getUsers = cache(async (): Promise<Profile[]> => {
+  await exigirSessao();
+  return obterContentor().perfis.listar();
+});
 
 /** Perfil de quem está autenticado — usado pelo layout (tema) e pelas páginas. */
 export const getCurrentProfile = cache(async () => {
@@ -124,20 +149,25 @@ function estadoDasFixas(fixas: RecurringExpense[], categories: Category[], expen
  * profiles.category_view. Só afeta "Despesas por categoria"; os cartões de
  * resumo, o orçamento e as fixas continuam sempre presos ao mês corrente.
  *
- * Uma só leitura de despesas; o resto são filtros em memória.
+ * Uma só leitura de despesas; o resto são filtros em memória. Sem
+ * "requestedView" (?view= no URL), usa a preferência do perfil — lido EM
+ * PARALELO com os dados (antes a página esperava pelo perfil e só depois
+ * pedia as despesas: duas idas à base de dados seguidas).
  */
-export async function getDashboardData(view: string = "year") {
+export async function getDashboardData(requestedView?: string) {
   const now = agora();
   const monthStart = startOfMonth(now);
   const todayStart = startOfDay(now);
-  const { view: resolvedView, from: viewStart, to: viewEnd, label: viewLabel } = resolveCategoryView(view, now);
 
-  const [categories, todasAsDespesas, fixas, users] = await Promise.all([
+  const [categories, todasAsDespesas, fixas, users, perfil] = await Promise.all([
     getCategories(),
     getAllExpenses(),
     getRecurring(),
     getUsers(),
+    requestedView ? null : getCurrentProfile(),
   ]);
+  const view = requestedView ?? perfil?.categoryView ?? "year";
+  const { view: resolvedView, from: viewStart, to: viewEnd, label: viewLabel } = resolveCategoryView(view, now);
 
   const monthExpenses = entre(todasAsDespesas, monthStart, addMonths(monthStart, 1));
   const viewExpenses = entre(todasAsDespesas, viewStart, viewEnd);

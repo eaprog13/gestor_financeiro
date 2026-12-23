@@ -34,22 +34,22 @@ export default async function MetricasPage() {
           passado") — ver KpiCard.tsx. */}
       <div className="grid grid-cols-2 gap-2 md:grid-cols-4 sm:gap-3">
         {/* Hoje ainda vai a meio: sem percentagem (de manhã dava sempre "-90%"), só a referência. */}
-        <KpiCard label="Hoje" value={formatCurrency(daily.today)} sub={`média diária ${formatCurrency(daily.average30d)}`} />
+        <KpiCard label="Hoje" value={daily.today} sub={`média diária ${formatCurrency(daily.average30d)}`} />
         <KpiCard
           label="Esta semana"
-          value={formatCurrency(weekly.thisWeek)}
+          value={weekly.thisWeek}
           sub="vs semana passada, mesmos dias"
           delta={weekly.vsLastWeek}
         />
         <KpiCard
           label="Este mês"
-          value={formatCurrency(monthly.thisMonth)}
+          value={monthly.thisMonth}
           sub={`vs mês passado até dia ${monthly.dayOfMonth}`}
           delta={monthly.vsLastMonth}
         />
         <KpiCard
           label="Este ano"
-          value={formatCurrency(annual.thisYear)}
+          value={annual.thisYear}
           sub="vs ano passado até hoje"
           delta={annual.vsLastYear}
         />

@@ -335,6 +335,152 @@ input[type="number"]::-webkit-inner-spin-button {
   }
 }
 
+/* Cartões em que se toca: sobem 1px e ganham sombra — sinal de "isto abre". */
+@utility cartao-vivo {
+  transition:
+    transform 0.2s cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 0.2s ease,
+    border-color 0.2s ease;
+  &:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 6px 20px -12px color-mix(in oklch, var(--foreground) 35%, transparent);
+  }
+  &:active {
+    transform: translateY(0) scale(0.995);
+  }
+}
+
+/* ── View Transitions (React <ViewTransition>, ver PageTransition.tsx) ───
+ * O browser tira uma "fotografia" do antes e do depois e anima entre as
+ * duas. Regras gerais: sair depressa (não compete com o que chega), entrar
+ * mais devagar, deslocamentos pequenos (8–24px). Sem suporte no browser, a
+ * app funciona igual — só não anima. */
+
+/* A página inteira (cabeçalho incluído) não faz o crossfade por omissão:
+ * só animam as partes com nome/classe abaixo. */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+}
+
+@keyframes vt-sai {
+  to {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+
+@keyframes vt-entra {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+@keyframes vt-desliza-sai {
+  to {
+    opacity: 0;
+    transform: translateX(calc(var(--vt-desvio) * -1));
+  }
+}
+
+@keyframes vt-desliza-entra {
+  from {
+    opacity: 0;
+    transform: translateX(var(--vt-desvio));
+  }
+}
+
+@keyframes vt-desvanece {
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes vt-aparece {
+  from {
+    opacity: 0;
+  }
+}
+
+/* Páginas: link "sem direção" (ex.: "Ver histórico") — sobe ligeiramente */
+::view-transition-old(.pagina-sai) {
+  animation: 120ms ease-in both vt-sai;
+}
+::view-transition-new(.pagina-entra) {
+  animation: 300ms cubic-bezier(0.16, 1, 0.3, 1) 60ms both vt-entra;
+}
+
+/* Menu: separador à direita → a página nova vem da direita; à esquerda → da esquerda */
+::view-transition-old(.pagina-avanca),
+::view-transition-new(.pagina-avanca) {
+  --vt-desvio: 16px;
+}
+::view-transition-old(.pagina-recua),
+::view-transition-new(.pagina-recua) {
+  --vt-desvio: -16px;
+}
+::view-transition-old(.pagina-avanca),
+::view-transition-old(.pagina-recua) {
+  animation: 150ms ease-in both vt-desliza-sai;
+}
+::view-transition-new(.pagina-avanca),
+::view-transition-new(.pagina-recua) {
+  animation: 340ms cubic-bezier(0.16, 1, 0.3, 1) 70ms both vt-desliza-entra;
+}
+
+/* Esqueleto (loading.tsx) a dar lugar ao conteúdo */
+::view-transition-old(.esqueleto-sai) {
+  animation: 140ms ease-out both vt-desvanece;
+}
+
+/* Indicador do separador ativo no menu: desliza de um item para o outro */
+::view-transition-group(.nav-ativo) {
+  animation-duration: 340ms;
+  animation-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+/* Linhas de despesa: a nova entra a "assentar", a apagada sai para o lado */
+@keyframes vt-linha-entra {
+  from {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.98);
+  }
+}
+@keyframes vt-linha-sai {
+  to {
+    opacity: 0;
+    transform: translateX(16px);
+  }
+}
+::view-transition-new(.linha-entra) {
+  animation: 380ms cubic-bezier(0.16, 1, 0.3, 1) both vt-linha-entra;
+}
+::view-transition-old(.linha-sai) {
+  animation: 220ms ease-in both vt-linha-sai;
+}
+
+/* Mesmo sítio, conteúdo diferente (ex.: vista de "Despesas por categoria") */
+::view-transition-old(.troca) {
+  animation: 140ms ease-in both vt-desvanece;
+}
+::view-transition-new(.troca) {
+  animation: 240ms ease-out 80ms both vt-aparece;
+}
+
+/* Transições entre páginas e cartões: nada se mexe para quem pede menos movimento. */
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
+  }
+  .cartao-vivo:hover,
+  .cartao-vivo:active {
+    transform: none;
+  }
+}
+
 /* Quem pede menos movimento ao sistema operativo, não recebe animações. */
 @media (prefers-reduced-motion: reduce) {
   .animate-entrada,
@@ -353,4 +499,14 @@ input[type="number"]::-webkit-inner-spin-button {
   * {
     transition-duration: 0.01ms !important;
   }
+}
+
+/* Mudar a cor de destaque ou o modo claro/escuro (Preferências): crossfade
+ * da app inteira, em vez de as cores trocarem de repente. */
+::view-transition-old(.tema-troca) {
+  animation: 320ms ease-out both vt-desvanece;
+}
+/* a imagem nova fica por baixo, opaca; só a antiga desvanece por cima */
+::view-transition-new(.tema-troca) {
+  animation: none;
 }

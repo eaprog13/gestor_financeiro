@@ -47,6 +47,21 @@ export class FornecedorAutenticacaoSupabase implements FornecedorAutenticacao {
     return error ? null : paraUtilizadorAutenticado(data.user);
   }
 
+  async utilizadorDoToken() {
+    // getClaims() verifica a assinatura do JWT localmente com as chaves
+    // públicas do projeto (JWKS, ES256 — em cache), sem ida ao Supabase
+    // Auth. Com chaves simétricas (HS256) o próprio SDK cai para getUser().
+    const { data, error } = await this.cliente.auth.getClaims();
+    if (error || !data?.claims) return null;
+    const claims = data.claims;
+    return paraUtilizadorAutenticado({
+      id: claims.sub,
+      email: claims.email,
+      user_metadata: claims.user_metadata ?? {},
+      app_metadata: claims.app_metadata ?? {},
+    } as User);
+  }
+
   async entrar(email: string, password: string) {
     const { data, error } = await this.cliente.auth.signInWithPassword({ email, password });
     return error ? null : paraUtilizadorAutenticado(data.user);

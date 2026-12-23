@@ -3,6 +3,7 @@ import { ChevronRight, Target } from "lucide-react";
 import clsx from "clsx";
 import { CategoryIcon } from "@/components/CategoryIcon";
 import { formatCurrency } from "@/lib/format";
+import { AnimatedNumber } from "@/components/motion/AnimatedNumber";
 import type { BudgetStatus, BudgetSummary } from "@/lib/metrics";
 
 const COR_ESTADO: Record<BudgetStatus, { barra: string; texto: string }> = {
@@ -24,7 +25,7 @@ export function BudgetCard({ budget, monthLabel }: { budget: BudgetSummary | nul
     return (
       <Link
         href="/categorias"
-        className="group flex items-center gap-3 rounded-2xl border border-dashed border-border bg-surface p-4 transition-colors hover:border-accent/50"
+        className="cartao-vivo group flex items-center gap-3 rounded-2xl border border-dashed border-border bg-surface p-4 hover:border-accent/50"
       >
         <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-accent/10 text-accent">
           <Target size={18} />
@@ -60,7 +61,7 @@ export function BudgetCard({ budget, monthLabel }: { budget: BudgetSummary | nul
         </p>
       ) : (
         <p className="text-2xl font-semibold tracking-tight">
-          <span className={cor.texto}>{formatCurrency(budget.perDayLeft)}</span>
+          <AnimatedNumber value={budget.perDayLeft} className={clsx("tabular-nums", cor.texto)} />
           <span className="text-base font-medium text-foreground-muted"> por dia</span>
         </p>
       )}

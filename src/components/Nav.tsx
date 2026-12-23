@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, ViewTransition } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Gauge, LayoutGrid, ListTree, Menu, Palette, Tags, X } from "lucide-react";
@@ -19,6 +19,12 @@ const links = [
   // "Utilizadores" (raramente usado) vive dentro de Preferências — ver isActive
   { href: "/preferencias", label: "Preferências", icon: Palette },
 ];
+
+/** Separador à direita do atual → "avança" (a página nova vem da direita); à esquerda → "recua". */
+function direcao(indiceAtual: number, indice: number): string[] | undefined {
+  if (indiceAtual < 0 || indice === indiceAtual) return undefined;
+  return [indice > indiceAtual ? "nav-forward" : "nav-back"];
+}
 
 function isActive(pathname: string, href: string) {
   if (href === "/") return pathname === "/";
@@ -42,6 +48,7 @@ export function Nav({ userName }: { userName: string }) {
     setPathnameAnterior(pathname);
     setMenuAberto(false);
   }
+  const indiceAtual = links.findIndex(({ href }) => isActive(pathname, href));
 
   return (
     <header className="sticky top-0 z-20 border-b border-border bg-surface/90 backdrop-blur">
@@ -51,27 +58,34 @@ export function Nav({ userName }: { userName: string }) {
           assim o menu fica realmente centrado, independentemente de o
           logótipo e as ações terem larguras diferentes. */}
       <div className="mx-auto grid max-w-4xl grid-cols-[1fr_auto_1fr] items-center gap-3 px-4 py-3 sm:px-6">
-        <Link href="/" className="justify-self-start">
+        <Link href="/" transitionTypes={direcao(indiceAtual, 0)} aria-label="Início" className="justify-self-start">
           <Logo size={32} />
         </Link>
 
         <nav className="hidden gap-1 md:flex">
-          {links.map(({ href, label, icon: Icon }) => {
+          {links.map(({ href, label, icon: Icon }, indice) => {
             const active = isActive(pathname, href);
             return (
               <Link
                 key={href}
                 href={href}
+                transitionTypes={direcao(indiceAtual, indice)}
                 aria-current={active ? "page" : undefined}
                 className={clsx(
-                  "flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium transition-all duration-200 ease-out active:scale-[0.97]",
-                  active
-                    ? "bg-accent/10 text-accent"
-                    : "text-foreground-muted hover:bg-surface-muted hover:text-foreground",
+                  "relative flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium transition-colors duration-200 ease-out active:scale-[0.97]",
+                  active ? "text-accent" : "text-foreground-muted hover:bg-surface-muted hover:text-foreground",
                 )}
               >
-                <Icon size={16} />
-                {label}
+                {/* Fundo do separador ativo: um só elemento com nome, que ao
+                    mudar de página desliza do item antigo para o novo
+                    (".nav-ativo" em globals.css) em vez de saltar. */}
+                {active && (
+                  <ViewTransition name="nav-ativo" share="nav-ativo" default="none">
+                    <span aria-hidden className="absolute inset-0 rounded-lg bg-accent/10" />
+                  </ViewTransition>
+                )}
+                <Icon size={16} className="relative" />
+                <span className="relative">{label}</span>
               </Link>
             );
           })}
@@ -99,12 +113,13 @@ export function Nav({ userName }: { userName: string }) {
 
       {menuAberto && (
         <nav id="menu-mobile" className="flex flex-col gap-0.5 border-t border-border p-2 md:hidden">
-          {links.map(({ href, label, icon: Icon }) => {
+          {links.map(({ href, label, icon: Icon }, indice) => {
             const active = isActive(pathname, href);
             return (
               <Link
                 key={href}
                 href={href}
+                transitionTypes={direcao(indiceAtual, indice)}
                 aria-current={active ? "page" : undefined}
                 className={clsx(
                   "flex items-center gap-2 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors",

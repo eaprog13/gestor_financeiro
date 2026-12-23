@@ -1,4 +1,4 @@
-import { formatCurrency } from "@/lib/format";
+import { AnimatedNumber } from "@/components/motion/AnimatedNumber";
 
 export function SummaryCards({
   monthLabel,
@@ -12,9 +12,9 @@ export function SummaryCards({
   monthCount: number;
 }) {
   const items = [
-    { label: monthLabel, value: formatCurrency(monthTotal) },
-    { label: "Hoje", value: formatCurrency(todayTotal) },
-    { label: "Registos este mês", value: String(monthCount) },
+    { label: monthLabel, value: monthTotal, format: "moeda" as const },
+    { label: "Hoje", value: todayTotal, format: "moeda" as const },
+    { label: "Registos este mês", value: monthCount, format: "inteiro" as const },
   ];
 
   return (
@@ -32,8 +32,8 @@ export function SummaryCards({
           <p className="line-clamp-2 text-xs font-medium leading-tight text-foreground-muted">
             {item.label}
           </p>
-          <p className="mt-1 truncate text-lg font-semibold sm:text-xl">
-            {item.value}
+          <p className="mt-1 truncate text-lg font-semibold tabular-nums sm:text-xl">
+            <AnimatedNumber value={item.value} format={item.format} />
           </p>
         </div>
       ))}

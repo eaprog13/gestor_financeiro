@@ -43,6 +43,13 @@ export type ArmazemCookies = {
 export interface FornecedorAutenticacao {
   /** A sessão do pedido, validada no fornecedor (não só lida do cookie). */
   utilizadorAtual(): Promise<UtilizadorAutenticado | null>;
+  /**
+   * A sessão do pedido verificada SÓ pela assinatura do token (sem ida ao
+   * fornecedor) — rápida, mas não vê uma revogação feita entretanto (até o
+   * token expirar). Usada nas páginas; o proxy continua a usar
+   * utilizadorAtual() em cada pedido normal, que vê revogações logo.
+   */
+  utilizadorDoToken(): Promise<UtilizadorAutenticado | null>;
   /** Abre sessão com email e password; null se as credenciais estiverem erradas. */
   entrar(email: string, password: string): Promise<UtilizadorAutenticado | null>;
   /** Fecha a sessão deste pedido. */

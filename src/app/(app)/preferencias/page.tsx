@@ -37,20 +37,23 @@ export default async function PreferenciasPage() {
         <ColorSchemePicker current={colorScheme} />
       </section>
 
-      <Link
-        href="/settings/users"
-        className="animate-entrada group flex items-center gap-3 rounded-2xl border border-border bg-surface p-4 transition-colors hover:border-accent/50 sm:p-5"
-        style={{ animationDelay: "180ms" }}
-      >
-        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-surface-muted text-foreground-muted">
-          <Users size={18} />
-        </span>
-        <span className="min-w-0 flex-1">
-          <span className="block text-sm font-semibold">Utilizadores da família</span>
-          <span className="block text-xs text-foreground-muted">Ver quem tem acesso e mudar nomes.</span>
-        </span>
-        <ChevronRight size={16} className="shrink-0 text-foreground-muted transition-transform group-hover:translate-x-0.5" />
-      </Link>
+      {/* a entrada anima o invólucro: a animação fica "presa" no transform do
+          próprio elemento e anulava o hover do cartao-vivo */}
+      <div className="animate-entrada" style={{ animationDelay: "180ms" }}>
+        <Link
+          href="/settings/users"
+          className="cartao-vivo group flex items-center gap-3 rounded-2xl border border-border bg-surface p-4 hover:border-accent/50 sm:p-5"
+        >
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-surface-muted text-foreground-muted">
+            <Users size={18} />
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="block text-sm font-semibold">Utilizadores da família</span>
+            <span className="block text-xs text-foreground-muted">Ver quem tem acesso e mudar nomes.</span>
+          </span>
+          <ChevronRight size={16} className="shrink-0 text-foreground-muted transition-transform group-hover:translate-x-0.5" />
+        </Link>
+      </div>
     </div>
   );
 }

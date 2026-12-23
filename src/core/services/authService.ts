@@ -28,6 +28,16 @@ export async function sessaoValida(autenticacao: FornecedorAutenticacao): Promis
   return utilizador?.membro ? utilizador : null;
 }
 
+/**
+ * Como sessaoValida, mas verificando só a assinatura do token (sem ida ao
+ * fornecedor) — para as páginas, que correm depois do proxy (src/proxy.ts),
+ * e esse já valida a sessão no fornecedor em cada pedido normal.
+ */
+export async function sessaoDoToken(autenticacao: FornecedorAutenticacao): Promise<UtilizadorAutenticado | null> {
+  const utilizador = await autenticacao.utilizadorDoToken();
+  return utilizador?.membro ? utilizador : null;
+}
+
 export type ResultadoEntrada =
   | { ok: true; utilizador: UtilizadorAutenticado }
   | { ok: false; motivo: "limite" | "credenciais" };

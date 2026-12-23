@@ -10,7 +10,7 @@ export default async function ForgotPasswordPage() {
 
   return (
     <div className="flex min-h-full flex-1 items-center justify-center bg-background px-4 py-16">
-      <div className="w-full max-w-sm rounded-2xl border border-border bg-surface p-6 shadow-sm sm:p-8">
+      <div className="animate-entrada w-full max-w-sm rounded-2xl border border-border bg-surface p-6 shadow-sm sm:p-8">
         <div className="mb-6 text-center">
           <h1 className="text-lg font-semibold">Recuperar password</h1>
           <p className="mt-1 text-sm text-foreground-muted">

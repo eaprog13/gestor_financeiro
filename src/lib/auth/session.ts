@@ -3,13 +3,13 @@ import { cache } from "react";
 import { cookies } from "next/headers";
 import { autenticacaoDoPedido } from "@/composition/autenticacaoPedido";
 import { COOKIE_ATIVIDADE, verificarAtividade } from "@/lib/security/sessionActivity";
-import { sessaoValida } from "@/core/services/authService";
+import { sessaoDoToken } from "@/core/services/authService";
 import { limparCookiesSessao } from "@/lib/security/sessionCookies";
 
 /**
  * Camada web: quem está autenticado no pedido atual. A sessão vem do
  * fornecedor de autenticação (src/composition/autenticacao.ts) e só conta
- * se for de um membro da família (sessaoValida, em core/services/authService.ts)
+ * se for de um membro da família (sessaoDoToken, em core/services/authService.ts)
  * — segunda linha de defesa, o proxy (src/proxy.ts) já fecha as outras.
  */
 
@@ -23,7 +23,10 @@ export type SessionPayload = {
 // pedem a sessão no mesmo pedido — sem isto, cada um voltava a validar o
 // token no Supabase Auth (uma ida à rede de cada vez).
 export const getSession = cache(async (): Promise<SessionPayload | null> => {
-  const utilizador = await sessaoValida(await autenticacaoDoPedido());
+  // Só a assinatura do token (local, sem ida ao Supabase): o proxy já
+  // validou esta sessão no Supabase neste mesmo pedido — repetir era uma
+  // segunda ida à rede (~85 ms) em cada página.
+  const utilizador = await sessaoDoToken(await autenticacaoDoPedido());
   if (!utilizador) return null;
 
   // O timeout de inatividade (30 min) e a duração máxima (12 h) eram
