@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition, type FormEvent } from "react";
+import { useState, useTransition, type SubmitEvent } from "react";
 import { X } from "lucide-react";
 import clsx from "clsx";
 import { subDays } from "date-fns";
@@ -8,6 +8,8 @@ import { createExpense, deleteExpense, type ExpenseFormState } from "@/app/actio
 import { CategoryIcon } from "@/components/CategoryIcon";
 import dynamic from "next/dynamic";
 import { useToast } from "@/components/feedback/Toaster";
+import { Button } from "@/components/ui/button";
+import { Pressable } from "@/components/ui/pressable";
 import { toDateInputValue } from "@/lib/format";
 import type { Category } from "@/core/types";
 
@@ -19,7 +21,7 @@ const CategoryGrid = dynamic(() => import("@/components/CategoryGrid").then((m) 
   loading: () => (
     <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
       {Array.from({ length: 8 }, (_, i) => (
-        <div key={i} className="esqueleto h-[4.5rem] rounded-xl" />
+        <div key={i} className="esqueleto h-18 rounded-xl" />
       ))}
     </div>
   ),
@@ -29,8 +31,19 @@ const CategoryGrid = dynamic(() => import("@/components/CategoryGrid").then((m) 
  * Registo rápido: tocar na categoria → valor → Guardar. Depois de guardar
  * volta logo à grelha (pronto para a próxima despesa) e confirma com um
  * aviso que permite "Anular" — em vez de ficar parado à espera.
+ *
+ * "embedded": dentro da folha do "+" (QuickAddDrawer) — sem cartão à volta
+ * nem "Reordenar", e "onSaved" fecha a folha depois de guardar.
  */
-export function QuickAddPanel({ categories }: { categories: Category[] }) {
+export function QuickAddPanel({
+  categories,
+  embedded = false,
+  onSaved,
+}: {
+  categories: Category[];
+  embedded?: boolean;
+  onSaved?: () => void;
+}) {
   const [selected, setSelected] = useState<Category | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
@@ -52,7 +65,7 @@ export function QuickAddPanel({ categories }: { categories: Category[] }) {
     setSelected(category);
   }
 
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+  function handleSubmit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
     const formData = new FormData(event.currentTarget);
     const category = selected;
@@ -63,6 +76,7 @@ export function QuickAddPanel({ categories }: { categories: Category[] }) {
       if (result.status === "success" && category) {
         setSelected(null);
         setAcabadaDeGuardar({ id: category.id, vez: Date.now() });
+        onSaved?.();
         const id = result.expenseId;
         avisar({
           message: `Guardado · ${result.message}`,
@@ -87,19 +101,17 @@ export function QuickAddPanel({ categories }: { categories: Category[] }) {
   }
 
   return (
-    <div className="rounded-2xl border border-border bg-surface p-4 sm:p-5">
-      <div className="mb-3 flex items-center justify-between gap-2">
-        <h2 className="text-sm font-semibold text-foreground-muted">Registo rápido</h2>
-        {!selected && (
-          <button
-            type="button"
-            onClick={() => setAReordenar((v) => !v)}
-            className="text-xs font-medium text-foreground-muted hover:text-accent"
-          >
-            {aReordenar ? "Concluído" : "Reordenar"}
-          </button>
-        )}
-      </div>
+    <div className={embedded ? undefined : "rounded-2xl border border-border bg-surface p-4 sm:p-5"}>
+      {!embedded && (
+        <div className="mb-3 flex items-center justify-between gap-2">
+          <h2 className="text-sm font-semibold text-foreground-muted">Registo rápido</h2>
+          {!selected && (
+            <Button variant="ghost" size="sm" onClick={() => setAReordenar((v) => !v)}>
+              {aReordenar ? "Concluído" : "Reordenar"}
+            </Button>
+          )}
+        </div>
+      )}
 
       {!selected ? (
         aReordenar ? (
@@ -109,12 +121,14 @@ export function QuickAddPanel({ categories }: { categories: Category[] }) {
             {categories.map((category) => {
               const pulou = acabadaDeGuardar?.id === category.id;
               return (
-                <button
+                <Pressable
                   key={category.id}
                   type="button"
                   onClick={() => escolher(category)}
+                  // a onda leva a cor da categoria: o toque "pinta" o botão escolhido
+                  ripple={category.color}
                   className={clsx(
-                    "flex flex-col items-center gap-2 rounded-xl border bg-surface-muted px-2 py-3 text-center transition-all duration-200 hover:border-border hover:shadow-sm active:scale-[0.96]",
+                    "flex flex-col items-center gap-2 rounded-xl border bg-surface-muted px-2 py-3 text-center transition-[border-color,box-shadow,background-color] duration-200 hover:border-accent/40 hover:bg-surface-hover hover:shadow-sm",
                     pulou ? "border-accent/50" : "border-transparent",
                   )}
                 >
@@ -122,7 +136,7 @@ export function QuickAddPanel({ categories }: { categories: Category[] }) {
                     <CategoryIcon icon={category.icon} color={category.color} size={18} />
                   </span>
                   <span className="text-xs font-medium leading-tight">{category.name}</span>
-                </button>
+                </Pressable>
               );
             })}
           </div>
@@ -136,14 +150,9 @@ export function QuickAddPanel({ categories }: { categories: Category[] }) {
               <CategoryIcon icon={selected.icon} color={selected.color} size={18} />
               <span className="font-medium">{selected.name}</span>
             </div>
-            <button
-              type="button"
-              onClick={() => setSelected(null)}
-              className="rounded-full p-1.5 text-foreground-muted hover:bg-surface-muted"
-              aria-label="Cancelar"
-            >
+            <Button variant="ghost" size="icon" onClick={() => setSelected(null)} aria-label="Cancelar" className="rounded-full">
               <X size={18} />
-            </button>
+            </Button>
           </div>
 
           {/* Valor em destaque: é o único campo que quase sempre se preenche */}
@@ -169,7 +178,7 @@ export function QuickAddPanel({ categories }: { categories: Category[] }) {
               { valor: hoje, rotulo: "Hoje" },
               { valor: ontem, rotulo: "Ontem" },
             ].map((opcao) => (
-              <button
+              <Pressable
                 key={opcao.rotulo}
                 type="button"
                 aria-pressed={date === opcao.valor}
@@ -182,7 +191,7 @@ export function QuickAddPanel({ categories }: { categories: Category[] }) {
                 )}
               >
                 {opcao.rotulo}
-              </button>
+              </Pressable>
             ))}
             <label className="ml-auto">
               <span className="sr-only">Data</span>
@@ -218,13 +227,9 @@ export function QuickAddPanel({ categories }: { categories: Category[] }) {
             </p>
           )}
 
-          <button
-            type="submit"
-            disabled={isPending}
-            className="w-full rounded-xl bg-accent px-4 py-3 text-sm font-semibold text-accent-foreground transition-all active:scale-[0.99] disabled:opacity-60"
-          >
+          <Button type="submit" size="lg" disabled={isPending} className="w-full">
             {isPending ? "A guardar…" : "Guardar despesa"}
-          </button>
+          </Button>
         </form>
       )}
     </div>

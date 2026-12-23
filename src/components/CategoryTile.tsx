@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition, type FormEvent } from "react";
+import { useState, useTransition, type SubmitEvent } from "react";
 import { Check, Pencil, X } from "lucide-react";
 import { updateCategory, type CategoryFormState } from "@/app/actions";
 import { ICON_MAP, ICON_OPTIONS, COLOR_OPTIONS } from "@/lib/icons";
@@ -10,6 +10,7 @@ import { BudgetInput } from "@/components/BudgetInput";
 import { useToast } from "@/components/feedback/Toaster";
 import { formatCurrency } from "@/lib/format";
 import type { Category } from "@/core/types";
+import { Button } from "@/components/ui/button";
 
 const idleState: CategoryFormState = { status: "idle" };
 
@@ -35,7 +36,7 @@ export function CategoryTile({ category }: { category: Category }) {
     setEditing(false);
   }
 
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+  function handleSubmit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
     const formData = new FormData(event.currentTarget);
     setError(null);
@@ -157,13 +158,13 @@ export function CategoryTile({ category }: { category: Category }) {
       {error && <p className="text-sm text-danger">{error}</p>}
 
       <div className="flex gap-2">
-        <button
+        <Button
           type="submit"
           disabled={isPending}
-          className="flex-1 rounded-xl bg-accent px-4 py-2.5 text-sm font-semibold text-accent-foreground disabled:opacity-60"
+          className="flex-1"
         >
           {isPending ? "A guardar…" : "Guardar"}
-        </button>
+        </Button>
         <button
           type="button"
           onClick={cancelar}

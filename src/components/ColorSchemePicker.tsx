@@ -5,6 +5,7 @@ import clsx from "clsx";
 import { updateColorScheme, type ActionState } from "@/app/(app)/preferencias/actions";
 import { useToast } from "@/components/feedback/Toaster";
 import { COLOR_SCHEME_OPTIONS, type ColorSchemeId } from "@/lib/colorScheme";
+import { Pressable } from "@/components/ui/pressable";
 
 const idleState: ActionState = { status: "idle" };
 
@@ -58,7 +59,7 @@ export function ColorSchemePicker({ current }: { current: ColorSchemeId }) {
         const active = option.id === selected;
         const Icon = option.icon;
         return (
-          <button
+          <Pressable
             key={option.id}
             type="button"
             aria-pressed={active}
@@ -71,7 +72,7 @@ export function ColorSchemePicker({ current }: { current: ColorSchemeId }) {
           >
             <Icon size={14} />
             {option.label}
-          </button>
+          </Pressable>
         );
       })}
     </div>

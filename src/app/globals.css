@@ -20,6 +20,9 @@
    * (ver lib/theme.ts) — um tom demasiado próximo confundir-se-ia com essa
    * cor de marca sempre que alguém a escolhesse. */
   --flag: #a16207;
+  /* fundo de hover/realce das linhas — mais contraste do que surface-muted,
+   * que no tema escuro quase não se distinguia do cartão */
+  --surface-hover: #e8eaef;
 }
 
 @theme inline {
@@ -33,6 +36,7 @@
   --color-accent-foreground: var(--accent-foreground);
   --color-danger: var(--danger);
   --color-flag: var(--flag);
+  --color-surface-hover: var(--surface-hover);
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
 }
@@ -51,6 +55,7 @@
     --accent-foreground: #05130a;
     --danger: #f87171;
     --flag: #facc15;
+    --surface-hover: #262931;
   }
 }
 
@@ -72,6 +77,7 @@ div[data-mode="light"] {
   --accent-foreground: #ffffff;
   --danger: #dc2626;
   --flag: #a16207;
+  --surface-hover: #e8eaef;
 }
 
 div[data-mode="dark"] {
@@ -84,6 +90,7 @@ div[data-mode="dark"] {
   --accent-foreground: #05130a;
   --danger: #f87171;
   --flag: #facc15;
+  --surface-hover: #262931;
 }
 
 * {
@@ -130,8 +137,12 @@ input[type="number"]::-webkit-inner-spin-button {
   }
 }
 
+/* "backwards" e não "both" nas animações de entrada: "both" deixava a
+ * animação a segurar o transform final para sempre — e uma animação CSS
+ * ganha ao estilo inline, por isso a mola do toque (Motion, Pressable)
+ * deixava de se ver em tudo o que tinha entrado com animação. */
 @utility animate-entrada {
-  animation: entrada 0.35s cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: entrada 0.35s cubic-bezier(0.16, 1, 0.3, 1) backwards;
 }
 
 /* Barra horizontal a "crescer" da esquerda (para barras de progresso/
@@ -149,7 +160,7 @@ input[type="number"]::-webkit-inner-spin-button {
 }
 
 @utility barra-cresce {
-  animation: crescer-barra 0.6s cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: crescer-barra 0.6s cubic-bezier(0.16, 1, 0.3, 1) backwards;
 }
 
 @keyframes crescer-barra-vertical {
@@ -164,7 +175,7 @@ input[type="number"]::-webkit-inner-spin-button {
 }
 
 @utility barra-cresce-vertical {
-  animation: crescer-barra-vertical 0.5s cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: crescer-barra-vertical 0.5s cubic-bezier(0.16, 1, 0.3, 1) backwards;
 }
 
 /* Logótipo — a "moeda" (ver Logo.tsx) entra a rodar sobre si mesma, como
@@ -204,7 +215,7 @@ input[type="number"]::-webkit-inner-spin-button {
 }
 
 @utility animate-selo {
-  animation: selo-pop 0.45s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+  animation: selo-pop 0.45s cubic-bezier(0.34, 1.56, 0.64, 1) backwards;
 }
 
 /* Aviso (toast) no fundo do ecrã — sobe com um ligeiro ressalto e sai a
@@ -250,48 +261,6 @@ input[type="number"]::-webkit-inner-spin-button {
   animation: toast-tempo linear both;
 }
 
-/* Folha de edição (ExpenseEditor): no telemóvel sobe do fundo, como as
- * folhas nativas do iOS/Android; a partir de "sm" aparece ao centro. */
-@keyframes folha-sobe {
-  from {
-    transform: translateY(100%);
-  }
-  to {
-    transform: translateY(0);
-  }
-}
-
-@keyframes folha-centro {
-  from {
-    opacity: 0;
-    transform: translateY(8px) scale(0.97);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0) scale(1);
-  }
-}
-
-@keyframes fundo-aparece {
-  from {
-    opacity: 0;
-  }
-  to {
-    opacity: 1;
-  }
-}
-
-@utility animate-folha {
-  animation: folha-sobe 0.32s cubic-bezier(0.16, 1, 0.3, 1) both;
-  @media (width >= 40rem) {
-    animation-name: folha-centro;
-    animation-duration: 0.22s;
-  }
-  &::backdrop {
-    animation: fundo-aparece 0.25s ease-out both;
-  }
-}
-
 /* "Acabou de ser guardada": o ícone da categoria no registo rápido dá um
  * pequeno salto — confirma o toque sem precisar de ler o aviso. */
 @keyframes guardado {
@@ -307,7 +276,7 @@ input[type="number"]::-webkit-inner-spin-button {
 }
 
 @utility animate-guardado {
-  animation: guardado 0.5s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+  animation: guardado 0.5s cubic-bezier(0.34, 1.56, 0.64, 1) backwards;
 }
 
 /* Esqueleto de carregamento (loading.tsx): um brilho que passa da esquerda
@@ -335,20 +304,70 @@ input[type="number"]::-webkit-inner-spin-button {
   }
 }
 
-/* Cartões em que se toca: sobem 1px e ganham sombra — sinal de "isto abre". */
+/* Cartões em que se toca. No computador (só onde há rato — num ecrã tátil o
+ * hover ficava "preso" depois do toque): ganham sombra e o contorno passa à
+ * cor de destaque. A subida de 2px e o toque (mola + onda) vêm do Motion
+ * (Pressable com "lift") — um transform em CSS aqui seria anulado pelo
+ * transform inline que o Motion escreve depois do primeiro toque. */
 @utility cartao-vivo {
   transition:
-    transform 0.2s cubic-bezier(0.16, 1, 0.3, 1),
-    box-shadow 0.2s ease,
+    box-shadow 0.25s ease,
     border-color 0.2s ease;
-  &:hover {
-    transform: translateY(-1px);
-    box-shadow: 0 6px 20px -12px color-mix(in oklch, var(--foreground) 35%, transparent);
-  }
-  &:active {
-    transform: translateY(0) scale(0.995);
+  @media (hover: hover) {
+    &:hover {
+      border-color: color-mix(in oklch, var(--accent) 55%, var(--border));
+      box-shadow: 0 10px 24px -14px color-mix(in oklch, var(--accent) 45%, transparent);
+    }
   }
 }
+
+/* Onda do toque (Ripple.tsx): nasce no ponto tocado e espalha-se até cobrir
+ * o elemento, a desvanecer. Cor = a do texto do elemento, bem diluída. */
+@keyframes onda {
+  from {
+    transform: translate(-50%, -50%) scale(0);
+    opacity: 0.22;
+  }
+  to {
+    transform: translate(-50%, -50%) scale(1);
+    opacity: 0;
+  }
+}
+
+.onda {
+  position: absolute;
+  border-radius: 9999px;
+  background: currentColor;
+  pointer-events: none;
+  animation: onda 0.6s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+/* ── O mês em revista (MonthStory.tsx) ──────────────────────────────────
+ * Manchas de cor desfocadas que derivam devagar ao fundo do cartão e dos
+ * ecrãs. São a única coisa que se mexe sozinha — e só ali, onde se pediu
+ * um efeito "vivo"; para quem pede menos movimento, ficam paradas. */
+@keyframes deriva-1 {
+  0%, 100% { transform: translate(0, 0) scale(1); }
+  50% { transform: translate(12%, 10%) scale(1.15); }
+}
+@keyframes deriva-2 {
+  0%, 100% { transform: translate(0, 0) scale(1); }
+  50% { transform: translate(-14%, 8%) scale(0.9); }
+}
+@keyframes deriva-3 {
+  0%, 100% { transform: translate(0, 0) scale(1.05); }
+  50% { transform: translate(8%, -12%) scale(1.2); }
+}
+.mancha-1 { animation: deriva-1 14s ease-in-out infinite; }
+.mancha-2 { animation: deriva-2 17s ease-in-out infinite; }
+.mancha-3 { animation: deriva-3 20s ease-in-out infinite; }
+
+/* barra de progresso do ecrã atual: enche e, no fim, avança (onAnimationEnd) */
+@keyframes historia-progresso {
+  from { width: 0%; }
+  to { width: 100%; }
+}
+.historia-progresso { animation: historia-progresso linear forwards; }
 
 /* ── View Transitions (React <ViewTransition>, ver PageTransition.tsx) ───
  * O browser tira uma "fotografia" do antes e do depois e anima entre as
@@ -434,12 +453,6 @@ input[type="number"]::-webkit-inner-spin-button {
   animation: 140ms ease-out both vt-desvanece;
 }
 
-/* Indicador do separador ativo no menu: desliza de um item para o outro */
-::view-transition-group(.nav-ativo) {
-  animation-duration: 340ms;
-  animation-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
-}
-
 /* Linhas de despesa: a nova entra a "assentar", a apagada sai para o lado */
 @keyframes vt-linha-entra {
   from {
@@ -475,9 +488,13 @@ input[type="number"]::-webkit-inner-spin-button {
   ::view-transition-new(*) {
     animation: none !important;
   }
-  .cartao-vivo:hover,
-  .cartao-vivo:active {
-    transform: none;
+  .onda {
+    display: none;
+  }
+  .mancha-1,
+  .mancha-2,
+  .mancha-3 {
+    animation: none;
   }
 }
 
@@ -490,8 +507,6 @@ input[type="number"]::-webkit-inner-spin-button {
   .animate-selo,
   .animate-toast,
   .animate-toast-saida,
-  .animate-folha,
-  .animate-folha::backdrop,
   .animate-guardado,
   .esqueleto::after {
     animation: none;

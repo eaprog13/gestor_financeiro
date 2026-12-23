@@ -40,12 +40,6 @@ export class RepositorioPerfilSupabase implements RepositorioPerfil {
     return data ? paraPerfil(data) : null;
   }
 
-  async obterPorEmail(email: string): Promise<Profile | null> {
-    const { data, error } = await this.bd.from("profiles").select("*").eq("email", email).maybeSingle();
-    if (error) throw new Error(`[profiles.obterPorEmail] ${error.message}`);
-    return data ? paraPerfil(data) : null;
-  }
-
   async atualizar(id: string, dados: { name: string }): Promise<Profile> {
     const { data, error } = await this.bd
       .from("profiles")

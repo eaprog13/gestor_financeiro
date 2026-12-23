@@ -10,7 +10,9 @@ import {
   classificarMagnitude,
   computeBudget,
   computeMetrics,
+  computeMonthStory,
   type BudgetSummary,
+  type MonthStory,
   type ExpenseTier,
   type MetricsData,
 } from "@/lib/metrics";
@@ -247,6 +249,8 @@ export async function getMetricsData(): Promise<{
   metrics: MetricsData;
   budget: BudgetSummary | null;
   users: Profile[];
+  story: MonthStory;
+  now: Date;
 }> {
   const [categories, expenses, fixas, users] = await Promise.all([
     getCategories(),
@@ -260,6 +264,8 @@ export async function getMetricsData(): Promise<{
     metrics: computeMetrics(expenses, categories, now, { fixasPendentes: totalPendente }),
     budget: computeBudget(expenses, categories, now, pendentesPorCategoria),
     users,
+    story: computeMonthStory(expenses, now),
+    now,
   };
 }
 

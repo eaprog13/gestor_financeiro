@@ -4,9 +4,12 @@ import { getSession } from "@/lib/auth/session";
 import { getCategories, getCurrentProfile } from "@/lib/data";
 import { ToastProvider } from "@/components/feedback/Toaster";
 import { ExpenseEditorProvider } from "@/components/expenses/ExpenseEditor";
+import { QuickAddDrawerProvider } from "@/components/expenses/QuickAddDrawer";
+import { MotionProvider } from "@/components/motion/MotionProvider";
 import { resolveTheme } from "@/lib/theme";
 import { resolveColorScheme } from "@/lib/colorScheme";
 import { Nav } from "@/components/Nav";
+import { ID_RAIZ_APP } from "@/components/ui/raiz-app";
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   // O proxy (src/proxy.ts) já protege as rotas — esta verificação é uma
@@ -35,6 +38,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     // qualquer outra atualização fica quieta (default="none").
     <ViewTransition update={{ tema: "tema-troca", default: "none" }} default="none">
       <div
+        id={ID_RAIZ_APP}
         data-theme={tema.id}
         data-mode={modo}
         className="flex min-h-screen flex-1 flex-col bg-background text-foreground"
@@ -59,12 +63,17 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           }
           div[data-theme="${tema.id}"][data-mode="dark"] { --accent: ${tema.dark}; }
         `}</style>
-        <ToastProvider>
-          <ExpenseEditorProvider categories={categories}>
-            <Nav userName={session.name} />
-            <main className="mx-auto w-full max-w-3xl flex-1 px-4 py-6 pb-24 sm:px-6 sm:py-10 sm:pb-24">{children}</main>
-          </ExpenseEditorProvider>
-        </ToastProvider>
+        <MotionProvider>
+          <ToastProvider>
+            <ExpenseEditorProvider categories={categories}>
+              <QuickAddDrawerProvider categories={categories}>
+                <Nav userName={session.name} />
+                {/* pb-32 no telemóvel: espaço para a barra de baixo (Nav) e o "+" */}
+                <main className="mx-auto w-full max-w-3xl flex-1 px-4 py-6 pb-32 sm:px-6 sm:py-10 md:pb-24">{children}</main>
+              </QuickAddDrawerProvider>
+            </ExpenseEditorProvider>
+          </ToastProvider>
+        </MotionProvider>
       </div>
     </ViewTransition>
   );

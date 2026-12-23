@@ -54,7 +54,13 @@ export default async function Home({ searchParams }: PageProps<"/">) {
 
   return (
     <div className="flex flex-col gap-5">
-      <SummaryCards monthLabel={monthLabel} monthTotal={monthTotal} todayTotal={todayTotal} monthCount={monthCount} />
+      <SummaryCards
+        monthLabel={monthLabel}
+        monthTotal={monthTotal}
+        todayTotal={todayTotal}
+        monthCount={monthCount}
+        historyHref={`/historico?month=${toMonthInputValue(now)}`}
+      />
       <div className="animate-entrada" style={{ animationDelay: "180ms" }}>
         <QuickAddPanel categories={categories} />
       </div>

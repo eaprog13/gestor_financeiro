@@ -1,30 +1,20 @@
 "use client";
 
-import {
-  createContext,
-  useCallback,
-  useContext,
-  useEffect,
-  useRef,
-  useState,
-  useTransition,
-  type FormEvent,
-  type ReactNode,
-} from "react";
+import { createContext, useCallback, useContext, useState, useTransition, type SubmitEvent, type ReactNode } from "react";
 import { Trash2, X } from "lucide-react";
-import clsx from "clsx";
 import { deleteExpense, restoreExpense, updateExpense } from "@/app/actions";
-import { CategoryIcon } from "@/components/CategoryIcon";
+import { CategoryPicker } from "@/components/CategoryPicker";
 import { useToast } from "@/components/feedback/Toaster";
+import { Button } from "@/components/ui/button";
+import { Drawer, DrawerContent, DrawerDescription, DrawerTitle } from "@/components/ui/drawer";
 import { formatCurrency, toDateInputValue } from "@/lib/format";
 import type { Category } from "@/core/types";
 
 /**
  * Editar (e apagar) uma despesa: tocar numa linha de qualquer lista abre
- * esta folha — no telemóvel sobe do fundo, no computador aparece ao centro.
- * Uma só <dialog> por página (no layout), em vez de um formulário escondido
- * em cada linha: as listas continuam leves e o foco/Esc/fundo escurecido
- * vêm de graça do <dialog> nativo.
+ * esta folha, que sobe do fundo e se fecha a arrastá-la para baixo (Drawer,
+ * vaul). Uma só folha por página (no layout), em vez de um formulário
+ * escondido em cada linha: as listas continuam leves.
  *
  * Apagar não pede confirmação: apaga logo e oferece "Anular" no aviso —
  * mais rápido no caso normal e igualmente seguro no engano.
@@ -50,32 +40,25 @@ function valorParaInput(valor: number) {
 
 export function ExpenseEditorProvider({ categories, children }: { categories: Category[]; children: ReactNode }) {
   const [despesa, setDespesa] = useState<ExpenseEditavel | null>(null);
-  const dialogRef = useRef<HTMLDialogElement>(null);
+  const [aberta, setAberta] = useState(false);
 
-  useEffect(() => {
-    const dialog = dialogRef.current;
-    if (despesa && dialog && !dialog.open) dialog.showModal();
-  }, [despesa]);
-
-  const fechar = useCallback(() => dialogRef.current?.close(), []);
+  const abrir = useCallback((nova: ExpenseEditavel) => {
+    setDespesa(nova);
+    setAberta(true);
+  }, []);
+  // fecha a folha mas mantém a despesa montada: a folha desce com o conteúdo, não vazia
+  const fechar = useCallback(() => setAberta(false), []);
 
   return (
-    <EditorContext.Provider value={setDespesa}>
+    <EditorContext.Provider value={abrir}>
       {children}
-      <dialog
-        ref={dialogRef}
-        onClose={() => setDespesa(null)}
-        // tocar no fundo escurecido fecha (o próprio <dialog> é o fundo; o conteúdo é o filho)
-        onClick={(event) => {
-          if (event.target === event.currentTarget) fechar();
-        }}
-        aria-labelledby="titulo-editar-despesa"
-        className="animate-folha m-0 mt-auto max-h-[92dvh] w-full max-w-none overflow-y-auto rounded-t-3xl bg-surface p-0 text-foreground shadow-2xl backdrop:bg-black/45 backdrop:backdrop-blur-[2px] sm:m-auto sm:max-w-md sm:rounded-3xl"
-      >
-        {despesa && (
-          <FormularioDespesa key={despesa.id} despesa={despesa} categories={categories} onFechar={fechar} />
-        )}
-      </dialog>
+      <Drawer open={aberta} onOpenChange={setAberta}>
+        <DrawerContent>
+          {despesa && (
+            <FormularioDespesa key={despesa.id} despesa={despesa} categories={categories} onFechar={fechar} />
+          )}
+        </DrawerContent>
+      </Drawer>
     </EditorContext.Provider>
   );
 }
@@ -89,14 +72,13 @@ function FormularioDespesa({
   categories: Category[];
   onFechar: () => void;
 }) {
-  const [categoryId, setCategoryId] = useState(despesa.categoryId);
   const [erro, setErro] = useState<string | null>(null);
   const [aGuardar, iniciarGuardar] = useTransition();
   const [aApagar, iniciarApagar] = useTransition();
   const avisar = useToast();
   const ocupado = aGuardar || aApagar;
 
-  function guardar(event: FormEvent<HTMLFormElement>) {
+  function guardar(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
     const formData = new FormData(event.currentTarget);
     setErro(null);
@@ -141,50 +123,16 @@ function FormularioDespesa({
   }
 
   return (
-    <form onSubmit={guardar} className="flex flex-col gap-4 p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
-      {/* "pega" da folha — só decorativa, ajuda a reconhecer o padrão no telemóvel */}
-      <span aria-hidden className="mx-auto -mt-2 mb-1 h-1 w-10 rounded-full bg-border sm:hidden" />
-
+    <form onSubmit={guardar} className="flex flex-col gap-4 px-5 pt-2 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
       <div className="flex items-center justify-between">
-        <h2 id="titulo-editar-despesa" className="text-base font-semibold">
-          Editar despesa
-        </h2>
-        <button
-          type="button"
-          onClick={onFechar}
-          aria-label="Fechar"
-          className="rounded-full p-1.5 text-foreground-muted transition-colors hover:bg-surface-muted"
-        >
+        <DrawerTitle>Editar despesa</DrawerTitle>
+        <DrawerDescription className="sr-only">Muda o valor, a categoria, a data ou a nota, ou apaga a despesa.</DrawerDescription>
+        <Button variant="ghost" size="icon" onClick={onFechar} aria-label="Fechar" className="rounded-full">
           <X size={18} />
-        </button>
+        </Button>
       </div>
 
-      <input type="hidden" name="categoryId" value={categoryId} />
-
-      <fieldset>
-        <legend className="mb-1.5 text-xs font-medium text-foreground-muted">Categoria</legend>
-        {/* fila deslizante: todas as categorias à mão sem ocupar o ecrã todo */}
-        <div className="-mx-5 flex gap-1.5 overflow-x-auto px-5 pb-1 [scrollbar-width:none]">
-          {categories.map((category) => {
-            const ativa = category.id === categoryId;
-            return (
-              <button
-                key={category.id}
-                type="button"
-                aria-pressed={ativa}
-                onClick={() => setCategoryId(category.id)}
-                className={clsx(
-                  "flex shrink-0 items-center gap-1.5 rounded-full border py-1 pl-1 pr-3 text-xs font-medium transition-all active:scale-95",
-                  ativa ? "border-accent bg-accent/10 text-foreground" : "border-border text-foreground-muted",
-                )}
-              >
-                <CategoryIcon icon={category.icon} color={category.color} size={11} />
-                {category.name}
-              </button>
-            );
-          })}
-        </div>
-      </fieldset>
+      <CategoryPicker categories={categories} name="categoryId" defaultValue={despesa.categoryId} />
 
       <div className="grid grid-cols-2 gap-3">
         <label className="flex flex-col gap-1 text-xs font-medium text-foreground-muted">
@@ -231,22 +179,13 @@ function FormularioDespesa({
       )}
 
       <div className="flex gap-2">
-        <button
-          type="button"
-          onClick={apagar}
-          disabled={ocupado}
-          className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-border px-4 py-3 text-sm font-medium text-danger transition-colors hover:bg-danger/10 disabled:opacity-60"
-        >
+        <Button variant="danger" size="lg" onClick={apagar} disabled={ocupado}>
           <Trash2 size={16} aria-hidden />
           {aApagar ? "A apagar…" : "Apagar"}
-        </button>
-        <button
-          type="submit"
-          disabled={ocupado}
-          className="flex-1 rounded-xl bg-accent px-4 py-3 text-sm font-semibold text-accent-foreground transition-opacity disabled:opacity-60"
-        >
+        </Button>
+        <Button type="submit" size="lg" disabled={ocupado} className="flex-1">
           {aGuardar ? "A guardar…" : "Guardar"}
-        </button>
+        </Button>
       </div>
     </form>
   );

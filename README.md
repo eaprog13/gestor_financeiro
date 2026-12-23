@@ -13,6 +13,8 @@ link — ver "Deploy".
 
 - **[Next.js 16](https://nextjs.org)** (App Router, TypeScript, Server Actions) — front-end e back-end na mesma app.
 - **[Tailwind CSS 4](https://tailwindcss.com)** — UI.
+- **[Motion](https://motion.dev)** (em modo leve, `LazyMotion`) — mola e onda ao toque, indicadores do menu; respeita o "reduzir movimento" do sistema.
+- **[shadcn/ui](https://ui.shadcn.com)** (instalado à mão, só `Button` e `Drawer` em `src/components/ui/`) com **[vaul](https://vaul.emilkowal.ski)** — folhas que se fecham a arrastar para baixo. Sem `shadcn init`, para não reescrever as cores da app.
 - **[Supabase](https://supabase.com)** — Postgres gerido + Auth, acedidos via `@supabase/supabase-js` / `@supabase/ssr` (sem ORM — ver "Base de dados e autenticação" abaixo).
 - **[lucide-react](https://lucide.dev)** — ícones das categorias.
 - **[zod](https://zod.dev)** — validação dos formulários.

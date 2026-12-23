@@ -1,12 +1,15 @@
 import { ViewTransition } from "react";
-import Link from "next/link";
 import Form from "next/form";
 import { Download, SearchX } from "lucide-react";
 import { getHistory, groupByDay } from "@/lib/data";
 import { ExpenseRow } from "@/components/ExpenseRow";
+import { CategoryPicker } from "@/components/CategoryPicker";
 import { formatCurrency, formatDayHeading, toMonthInputValue } from "@/lib/format";
 import { historyFiltersSchema } from "@/lib/validation";
 import { agora } from "@/lib/tempo";
+import { Button } from "@/components/ui/button";
+import { buttonVariants } from "@/components/ui/button-variants";
+import { PressableLink } from "@/components/ui/pressable";
 
 export default async function HistoricoPage({
   searchParams,
@@ -51,7 +54,7 @@ export default async function HistoricoPage({
           <a
             href={`/historico/exportar?${exportar.toString()}`}
             download
-            className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-border bg-surface px-3 py-2 text-xs font-medium text-foreground-muted transition-colors hover:border-accent/50 hover:text-foreground"
+            className={buttonVariants({ variant: "outline", size: "sm", className: "shrink-0" })}
           >
             <Download size={14} aria-hidden />
             Exportar CSV
@@ -75,21 +78,15 @@ export default async function HistoricoPage({
             className="rounded-lg border border-border bg-surface px-3 py-2 text-sm outline-none focus:border-accent"
           />
         </label>
-        <label className="flex flex-col gap-1 text-xs font-medium text-foreground-muted">
-          Categoria
-          <select
-            name="categoryId"
-            defaultValue={filtros.categoryId ?? ""}
-            className="rounded-lg border border-border bg-surface px-3 py-2 text-sm outline-none focus:border-accent"
-          >
-            <option value="">Todas</option>
-            {categories.map((category) => (
-              <option key={category.id} value={category.id}>
-                {category.name}
-              </option>
-            ))}
-          </select>
-        </label>
+        <CategoryPicker
+          categories={categories}
+          name="categoryId"
+          defaultValue={filtros.categoryId ?? ""}
+          allLabel="Todas"
+          variant="dropdown"
+          submitOnChange
+          className="w-full min-w-44 sm:w-52"
+        />
         {users.length > 1 && (
           <label className="flex flex-col gap-1 text-xs font-medium text-foreground-muted">
             Quem
@@ -118,18 +115,14 @@ export default async function HistoricoPage({
             className="rounded-lg border border-border bg-surface px-3 py-2 text-sm outline-none focus:border-accent"
           />
         </label>
-        <button
+        <Button
           type="submit"
-          className="rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-accent-foreground transition-transform active:scale-95"
         >
           Filtrar
-        </button>
-        <Link
-          href="/historico"
-          className="rounded-lg px-4 py-2 text-sm font-medium text-foreground-muted hover:bg-surface-muted"
-        >
+        </Button>
+        <PressableLink href="/historico" className={buttonVariants({ variant: "ghost", size: "md" })}>
           Limpar
-        </Link>
+        </PressableLink>
       </Form>
 
       {/* filtrar troca só a lista (crossfade no mesmo sítio); o formulário fica quieto */}

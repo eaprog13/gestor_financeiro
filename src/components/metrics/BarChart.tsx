@@ -1,7 +1,10 @@
 "use client";
 
-import { useState } from "react";
+import { useId, useState } from "react";
+import * as m from "motion/react-m";
 import clsx from "clsx";
+import { AnimatedNumber } from "@/components/motion/AnimatedNumber";
+import { MOLA } from "@/components/ui/pressable";
 import { formatCurrency } from "@/lib/format";
 import type { SeriesPoint } from "@/lib/metrics";
 
@@ -33,6 +36,8 @@ export function BarChart({
 }) {
   const ultimo = data.length - 1;
   const [ativo, setAtivo] = useState(ultimo);
+  // um id por gráfico: a marca da barra ativa (layoutId) não pode saltar de um gráfico para outro
+  const idMarca = `barra-ativa-${useId()}`;
   const ponto = data[ativo] ?? data[ultimo];
 
   const max = Math.max(1, ...data.flatMap((point) => [point.value, point.value2 ?? 0]));
@@ -51,7 +56,8 @@ export function BarChart({
         <div aria-live="polite" className="mb-3 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5">
           <span className="text-xs font-medium text-foreground-muted">{ponto.detail ?? ponto.label}</span>
           <span className="flex items-baseline gap-2">
-            <span className="text-lg font-semibold tabular-nums">{formatCurrency(ponto.value)}</span>
+            {/* conta até ao valor da barra escolhida em vez de saltar */}
+            <AnimatedNumber value={ponto.value} className="text-lg font-semibold tabular-nums" />
             {hasComparison && legend && (
               <span className="text-xs text-foreground-muted tabular-nums">
                 {legend[1]}: {formatCurrency(ponto.value2 ?? 0)}
@@ -84,9 +90,11 @@ export function BarChart({
         {data.map((point, index) => {
           const selecionada = index === ativo;
           return (
-            <button
+            <m.button
               key={`${point.label}-${index}`}
               type="button"
+              whileTap={{ scale: 0.9 }}
+              transition={MOLA}
               aria-pressed={selecionada}
               aria-label={`${point.detail ?? point.label}: ${formatCurrency(point.value)}${
                 point.value2 !== undefined && legend ? `, ${legend[1]}: ${formatCurrency(point.value2)}` : ""
@@ -125,7 +133,17 @@ export function BarChart({
               >
                 {point.label}
               </span>
-            </button>
+              {/* marca da barra escolhida: desliza (mola) de barra para barra */}
+              {selecionada && (
+                <m.span
+                  layoutId={idMarca}
+                  transition={MOLA}
+                  aria-hidden
+                  // centrada com margens e não com translate: o Motion usa o transform para a animar
+                  className="absolute inset-x-0 -bottom-1.5 mx-auto h-1 w-4 rounded-full bg-accent"
+                />
+              )}
+            </m.button>
           );
         })}
       </div>

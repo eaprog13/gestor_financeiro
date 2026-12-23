@@ -4,6 +4,7 @@ import { useActionState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { pedirLinkRecuperacao, type ActionState } from "@/app/forgot-password/actions";
+import { Button } from "@/components/ui/button";
 
 const estadoInicial: ActionState = { status: "idle" };
 
@@ -58,13 +59,13 @@ export function ForgotPasswordForm() {
         </p>
       )}
 
-      <button
+      <Button
         type="submit"
         disabled={aEnviar}
-        className="w-full rounded-xl bg-accent px-4 py-2.5 text-sm font-semibold text-accent-foreground transition-opacity hover:opacity-90 disabled:opacity-60"
+        className="w-full"
       >
         {aEnviar ? "A enviar…" : "Enviar link de recuperação"}
-      </button>
+      </Button>
 
       <Link href="/login" className="text-center text-sm text-foreground-muted hover:underline">
         Voltar ao login

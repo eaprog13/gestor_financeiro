@@ -121,7 +121,6 @@ export type MetricsData = {
   daily: {
     today: number;
     yesterday: number;
-    vsYesterday: Delta;
     /** Média dos últimos 30 dias COMPLETOS (sem hoje, que ainda vai a meio). */
     average30d: number;
     series: SeriesPoint[];
@@ -358,7 +357,6 @@ export function computeMetrics(
     daily: {
       today,
       yesterday,
-      vsYesterday: delta(today, yesterday),
       average30d,
       series: dailySeries,
     },
@@ -508,6 +506,51 @@ export function computeBudget(
     perDayLeft: Math.max(remaining, 0) / daysLeft,
     pacePercent: (dayOfMonth / daysInMonth) * 100,
     status: budgetStatus(totalSpent, totalPending, totalBudget, totalProjected),
+  };
+}
+
+// ── O mês em revista (cartão das Métricas) ──────────────────────────────
+// Números "de conversa" que os gráficos não dizem diretamente: quantos dias
+// sem gastar, que dia da semana pesa mais, quanto custa em média cada
+// despesa. Só o mês corrente, até hoje.
+
+export type MonthStory = {
+  total: number;
+  count: number;
+  averagePerExpense: number;
+  /** Dias do mês já passados, contando com hoje. */
+  daysElapsed: number;
+  /** Desses, quantos sem nenhuma despesa registada. */
+  daysWithoutSpending: number;
+  /** Dia da semana com mais gasto este mês ("sábado"), com o total. */
+  topWeekday: { label: string; total: number } | null;
+};
+
+const diaDaSemanaFormatter = new Intl.DateTimeFormat("pt-PT", { weekday: "long" });
+
+export function computeMonthStory(expenses: RawExpense[], now: Date = new Date()): MonthStory {
+  const monthStart = startOfMonth(now);
+  const tomorrow = addDays(startOfDay(now), 1);
+  const doMes = expenses.filter((expense) => expense.date >= monthStart && expense.date < tomorrow);
+  const total = doMes.reduce((sum, expense) => sum + expense.amount, 0);
+  const daysElapsed = differenceInCalendarDays(startOfDay(now), monthStart) + 1;
+
+  const diasComGastos = new Set(doMes.map((expense) => expense.date.getDate()));
+  const porDiaDaSemana = new Map<number, { total: number; exemplo: Date }>();
+  for (const expense of doMes) {
+    const dia = expense.date.getDay();
+    const atual = porDiaDaSemana.get(dia);
+    porDiaDaSemana.set(dia, { total: (atual?.total ?? 0) + expense.amount, exemplo: expense.date });
+  }
+  const topo = [...porDiaDaSemana.values()].sort((a, b) => b.total - a.total)[0];
+
+  return {
+    total,
+    count: doMes.length,
+    averagePerExpense: doMes.length > 0 ? total / doMes.length : 0,
+    daysElapsed,
+    daysWithoutSpending: Math.max(0, daysElapsed - diasComGastos.size),
+    topWeekday: topo ? { label: diaDaSemanaFormatter.format(topo.exemplo), total: topo.total } : null,
   };
 }
 

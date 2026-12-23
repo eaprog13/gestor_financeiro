@@ -6,6 +6,7 @@ import { formatCurrency } from "@/lib/format";
 const FORMATOS = {
   moeda: formatCurrency,
   inteiro: (valor: number) => String(Math.round(valor)),
+  percentagem: (valor: number) => `${Math.round(valor)}%`,
 } as const;
 
 const DURACAO_MS = 650;
@@ -36,14 +37,18 @@ function escrever(elemento: HTMLElement, texto: string) {
 export function AnimatedNumber({
   value,
   format = "moeda",
+  from,
   className,
 }: {
   value: number;
   format?: keyof typeof FORMATOS;
+  /** Ao aparecer, conta a partir deste valor (ex.: 0) — para ecrãs que entram
+   * já no browser (a revista do mês). Sem ele, mostra logo o valor certo. */
+  from?: number;
   className?: string;
 }) {
   const ref = useRef<HTMLSpanElement>(null);
-  const anterior = useRef(value);
+  const anterior = useRef(from ?? value);
   const formatar = FORMATOS[format];
 
   // useLayoutEffect: corre antes de o browser pintar — com useEffect via-se

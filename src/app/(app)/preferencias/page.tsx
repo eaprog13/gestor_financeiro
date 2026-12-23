@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { PressableLink } from "@/components/ui/pressable";
 import { ChevronRight, Users } from "lucide-react";
 import { getCurrentProfile } from "@/lib/data";
 import { ThemePicker } from "@/components/ThemePicker";
@@ -37,12 +37,13 @@ export default async function PreferenciasPage() {
         <ColorSchemePicker current={colorScheme} />
       </section>
 
-      {/* a entrada anima o invólucro: a animação fica "presa" no transform do
-          próprio elemento e anulava o hover do cartao-vivo */}
+      {/* a entrada anima o invólucro, não o cartão: os dois disputavam o
+          transform (o do cartão é da mola/subida do Motion) */}
       <div className="animate-entrada" style={{ animationDelay: "180ms" }}>
-        <Link
+        <PressableLink
           href="/settings/users"
-          className="cartao-vivo group flex items-center gap-3 rounded-2xl border border-border bg-surface p-4 hover:border-accent/50 sm:p-5"
+          lift
+          className="cartao-vivo group flex items-center gap-3 rounded-2xl border border-border bg-surface p-4 sm:p-5"
         >
           <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-surface-muted text-foreground-muted">
             <Users size={18} />
@@ -52,7 +53,7 @@ export default async function PreferenciasPage() {
             <span className="block text-xs text-foreground-muted">Ver quem tem acesso e mudar nomes.</span>
           </span>
           <ChevronRight size={16} className="shrink-0 text-foreground-muted transition-transform group-hover:translate-x-0.5" />
-        </Link>
+        </PressableLink>
       </div>
     </div>
   );

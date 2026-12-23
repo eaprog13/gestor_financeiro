@@ -4,6 +4,7 @@ import {
   classificarMagnitude,
   computeBudget,
   computeInsights,
+  computeMonthStory,
   computeMetrics,
   type RawExpense,
 } from "@/lib/metrics";
@@ -30,7 +31,7 @@ function expense(over: Partial<RawExpense>): RawExpense {
 const now = new Date("2026-08-15T18:00:00"); // sábado
 
 describe("computeMetrics", () => {
-  it("soma as despesas de hoje e calcula a variação vs. ontem", () => {
+  it("soma as despesas de hoje e as de ontem", () => {
     const categories = [category()];
     const expenses = [
       expense({ id: "1", date: new Date("2026-08-15T09:00:00"), amount: 20 }),
@@ -40,16 +41,7 @@ describe("computeMetrics", () => {
     const metrics = computeMetrics(expenses, categories, now);
 
     expect(metrics.daily.today).toBe(20);
-    // (20 - 10) / 10 = +100%
-    expect(metrics.daily.vsYesterday.percent).toBe(100);
-  });
-
-  it("vsYesterday.percent é null quando não há baseline (ontem = 0) e hoje > 0", () => {
-    const categories = [category()];
-    const expenses = [expense({ id: "1", date: new Date("2026-08-15T09:00:00"), amount: 20 })];
-
-    const metrics = computeMetrics(expenses, categories, now);
-    expect(metrics.daily.vsYesterday.percent).toBeNull();
+    expect(metrics.daily.yesterday).toBe(10);
   });
 
   it("ignora despesas fora do intervalo pedido (não gasta no mês seguinte)", () => {
@@ -451,5 +443,29 @@ describe("monthly.byMember", () => {
       { memberId: "rui", total: 40, count: 1 },
       { memberId: null, total: 5, count: 1 },
     ]);
+  });
+});
+
+describe("computeMonthStory", () => {
+  it("conta registos, média, dias sem gastos e o dia da semana mais caro (só o mês até hoje)", () => {
+    const expenses = [
+      expense({ id: "1", amount: 30, date: new Date("2026-08-01T12:00:00") }), // sábado
+      expense({ id: "2", amount: 50, date: new Date("2026-08-08T12:00:00") }), // sábado
+      expense({ id: "3", amount: 20, date: new Date("2026-08-10T12:00:00") }), // segunda
+      expense({ id: "4", amount: 999, date: new Date("2026-07-31T12:00:00") }), // mês passado
+    ];
+
+    const story = computeMonthStory(expenses, now); // 15 de agosto
+    expect(story.total).toBe(100);
+    expect(story.count).toBe(3);
+    expect(story.averagePerExpense).toBeCloseTo(100 / 3);
+    expect(story.daysElapsed).toBe(15);
+    expect(story.daysWithoutSpending).toBe(12); // 15 dias, 3 com gastos
+    expect(story.topWeekday).toEqual({ label: "sábado", total: 80 });
+  });
+
+  it("sem despesas este mês: tudo a zero e sem dia da semana", () => {
+    const story = computeMonthStory([], now);
+    expect(story).toMatchObject({ total: 0, count: 0, averagePerExpense: 0, daysWithoutSpending: 15, topWeekday: null });
   });
 });

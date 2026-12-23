@@ -5,6 +5,7 @@ import clsx from "clsx";
 import { CategoryIcon } from "@/components/CategoryIcon";
 import { MemberAvatar } from "@/components/MemberAvatar";
 import { useExpenseEditor } from "@/components/expenses/ExpenseEditor";
+import { Pressable } from "@/components/ui/pressable";
 import { formatCurrency, formatDate } from "@/lib/format";
 import type { Category, Expense } from "@/core/types";
 import type { ExpenseTier } from "@/lib/metrics";
@@ -36,9 +37,9 @@ const TIER_STYLE: Record<ExpenseTier, { label: string; wash: string; text: strin
 };
 
 /**
- * Uma despesa numa lista. A linha inteira é um botão: tocar abre a folha de
- * edição (ExpenseEditor, no layout), onde também se apaga — um alvo de
- * toque grande em vez do pequeno caixote do lixo que havia antes.
+ * Uma despesa numa lista. A linha inteira é um botão (com mola e onda ao
+ * toque): tocar abre a folha de edição (ExpenseEditor, no layout), onde
+ * também se apaga — um alvo de toque grande em vez de um caixote pequeno.
  */
 export function ExpenseRow({
   expense,
@@ -53,7 +54,7 @@ export function ExpenseRow({
   const autor = expense.author ?? null;
 
   return (
-    <button
+    <Pressable
       type="button"
       onClick={() =>
         editar({
@@ -68,7 +69,7 @@ export function ExpenseRow({
         autor ? `, registada por ${autor.name}` : ""
       }`}
       className={clsx(
-        "group -mx-2 flex w-[calc(100%+1rem)] items-center gap-3 rounded-lg px-2 py-2.5 text-left transition-colors hover:bg-surface-muted active:scale-[0.99]",
+        "group -mx-2 flex w-[calc(100%+1rem)] items-center gap-3 rounded-lg px-2 py-2.5 text-left transition-colors duration-200 hover:bg-surface-hover",
         style?.wash,
       )}
     >
@@ -108,8 +109,8 @@ export function ExpenseRow({
       <ChevronRight
         size={16}
         aria-hidden
-        className="shrink-0 text-foreground-muted/50 transition-transform group-hover:translate-x-0.5 group-hover:text-foreground-muted"
+        className="shrink-0 text-foreground-muted/50 transition-transform duration-200 group-hover:translate-x-1 group-hover:text-accent"
       />
-    </button>
+    </Pressable>
   );
 }

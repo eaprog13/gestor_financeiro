@@ -2,22 +2,73 @@ import { Trophy, Flame, Snowflake, PiggyBank, Lightbulb } from "lucide-react";
 import clsx from "clsx";
 import { computeInsights, MIN_DIAS_PROJECAO, type InsightTone } from "@/lib/metrics";
 import { getMetricsData } from "@/lib/data";
-import { formatCurrency, formatDate } from "@/lib/format";
+import { formatCurrency, formatDate, formatMonthLabel } from "@/lib/format";
 import { KpiCard } from "@/components/metrics/KpiCard";
 import { BarChart } from "@/components/metrics/BarChart";
 import { MoversList } from "@/components/metrics/MoversList";
 import { SectionCard } from "@/components/metrics/SectionCard";
 import { CategoryIcon } from "@/components/CategoryIcon";
 import { MemberBreakdown } from "@/components/metrics/MemberBreakdown";
+import { MonthStoryCard, type StoryData } from "@/components/metrics/MonthStory";
 
 // KPIs cruzam despesas ao vivo em várias janelas de tempo — nunca uma cópia
 // estática do build.
 export const dynamic = "force-dynamic";
 
 export default async function MetricasPage() {
-  const { metrics, budget, users } = await getMetricsData();
+  const { metrics, budget, users, story, now } = await getMetricsData();
   const { daily, weekly, monthly, annual, yearOverYear, highlights } = metrics;
   const insights = computeInsights(metrics, budget);
+
+  // "O teu mês em revista": só os valores que os ecrãs mostram, já prontos
+  // (o browser não recebe despesas em bruto, nem emails dos membros).
+  const nomePorId = new Map(users.map((user) => [user.id, user.name]));
+  const totalPorPessoa = monthly.byMember.reduce((sum, entry) => sum + entry.total, 0);
+  const storyData: StoryData = {
+    mes: formatMonthLabel(now),
+    total: story.total,
+    count: story.count,
+    media: story.averagePerExpense,
+    diasDecorridos: story.daysElapsed,
+    diasSemGastos: story.daysWithoutSpending,
+    topCategoria: highlights.topCategory
+      ? {
+          name: highlights.topCategory.category.name,
+          icon: highlights.topCategory.category.icon,
+          color: highlights.topCategory.category.color,
+          total: highlights.topCategory.total,
+          share: highlights.topCategory.share,
+        }
+      : null,
+    maiorDespesa: highlights.biggestExpense
+      ? {
+          amount: highlights.biggestExpense.amount,
+          categoria: highlights.biggestExpense.category.name,
+          icon: highlights.biggestExpense.category.icon,
+          color: highlights.biggestExpense.category.color,
+          data: formatDate(highlights.biggestExpense.date),
+          note: highlights.biggestExpense.note,
+        }
+      : null,
+    vsMesPassado: monthly.vsLastMonth.percent,
+    dia: monthly.dayOfMonth,
+    projecao: monthly.projectionReliable ? monthly.projected : null,
+    diaSemana: story.topWeekday,
+    orcamento: budget
+      ? { percent: budget.percent, remaining: budget.remaining, totalBudget: budget.totalBudget, status: budget.status }
+      : null,
+    porPessoa:
+      users.length > 1 && totalPorPessoa > 0
+        ? monthly.byMember
+            .filter((entry) => entry.memberId && nomePorId.has(entry.memberId))
+            .map((entry) => ({
+              name: nomePorId.get(entry.memberId!)!,
+              total: entry.total,
+              share: (entry.total / totalPorPessoa) * 100,
+            }))
+        : [],
+    conclusao: insights[0]?.text ?? null,
+  };
 
   return (
     <div className="flex flex-col gap-5">
@@ -28,6 +79,8 @@ export default async function MetricasPage() {
           poupar.
         </p>
       </div>
+
+      <MonthStoryCard data={storyData} />
 
       {/* 4 colunas só a partir de "md": a "sm" (640px) os cartões ainda
           ficavam estreitos demais para o texto "sub" (ex.: "vs mês

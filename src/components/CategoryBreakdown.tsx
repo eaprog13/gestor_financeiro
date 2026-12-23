@@ -1,12 +1,10 @@
 import { ViewTransition } from "react";
-import Link from "next/link";
+import { PressableLink } from "@/components/ui/pressable";
 import { ChevronRight } from "lucide-react";
 import { CategoryIcon } from "@/components/CategoryIcon";
 import { CategoryViewPicker } from "@/components/CategoryViewPicker";
 import { formatCurrency } from "@/lib/format";
 import type { Category } from "@/core/types";
-
-const MAX_ROWS = 8;
 
 /**
  * Cada linha leva ao histórico já filtrado por essa categoria (e pelo mês,
@@ -42,34 +40,20 @@ export function CategoryBreakdown({
     );
   }
 
-  const visible = breakdown.slice(0, MAX_ROWS);
-  const rest = breakdown.slice(MAX_ROWS);
-  const restTotal = rest.reduce((sum, entry) => sum + entry.total, 0);
   // vista do ano: o histórico não filtra por ano, por isso mostra a categoria em todos os meses ("month=" vazio)
   const filtroMes = isYear ? "" : view;
 
-  const rows = [
-    ...visible.map((entry) => ({
-      key: entry.category.id,
-      name: entry.category.name,
-      icon: entry.category.icon,
-      color: entry.category.color,
-      total: entry.total,
-      href: `/historico?month=${filtroMes}&categoryId=${entry.category.id}`,
-    })),
-    ...(rest.length > 0
-      ? [
-          {
-            key: "outras",
-            name: `Outras (${rest.length})`,
-            icon: "MoreHorizontal",
-            color: "#6b7280",
-            total: restTotal,
-            href: `/historico?month=${filtroMes}`,
-          },
-        ]
-      : []),
-  ];
+  // Todas as categorias com valor, cada uma na sua linha (já vêm ordenadas
+  // da maior para a menor). Antes só se viam as 8 primeiras e as restantes
+  // ficavam juntas numa linha "Outras", sem se saber quais eram.
+  const rows = breakdown.map((entry) => ({
+    key: entry.category.id,
+    name: entry.category.name,
+    icon: entry.category.icon,
+    color: entry.category.color,
+    total: entry.total,
+    href: `/historico?month=${filtroMes}&categoryId=${entry.category.id}`,
+  }));
 
   return (
     <div className="rounded-2xl border border-border bg-surface p-4 sm:p-5">
@@ -83,10 +67,11 @@ export function CategoryBreakdown({
           {rows.map((row, index) => {
             const percent = total > 0 ? (row.total / total) * 100 : 0;
             return (
-              <Link
+              <PressableLink
                 key={row.key}
                 href={row.href}
-                className="group -mx-2 flex items-center gap-3 rounded-lg px-2 py-1.5 transition-colors hover:bg-surface-muted"
+                ripple={row.color}
+                className="group -mx-2 flex items-center gap-3 rounded-lg px-2 py-1.5 transition-colors duration-200 hover:bg-surface-hover"
               >
                 <CategoryIcon icon={row.icon} color={row.color} size={14} />
                 <div className="min-w-0 flex-1">
@@ -102,7 +87,8 @@ export function CategoryBreakdown({
                       style={{
                         width: `${Math.max(percent, 2)}%`,
                         backgroundColor: row.color,
-                        animationDelay: `${index * 50}ms`,
+                        // cascata curta mesmo com muitas categorias (no máximo ~0,4 s)
+                        animationDelay: `${Math.min(index, 10) * 40}ms`,
                       }}
                     />
                   </div>
@@ -112,7 +98,7 @@ export function CategoryBreakdown({
                   aria-hidden
                   className="shrink-0 text-foreground-muted/40 transition-transform group-hover:translate-x-0.5 group-hover:text-foreground-muted"
                 />
-              </Link>
+              </PressableLink>
             );
           })}
         </div>

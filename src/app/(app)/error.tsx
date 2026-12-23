@@ -3,6 +3,7 @@
 import { useEffect } from "react";
 import Link from "next/link";
 import { RotateCw, TriangleAlert } from "lucide-react";
+import { Button } from "@/components/ui/button";
 
 /**
  * Erro inesperado numa página da app (base de dados em baixo, rede, ...).
@@ -25,14 +26,13 @@ export default function Error({ error, retry }: { error: unknown; retry: () => v
         Não foi possível carregar esta página. Os teus dados estão seguros — tenta de novo dentro de momentos.
       </p>
       <div className="mt-2 flex gap-2">
-        <button
+        <Button
           type="button"
           onClick={() => retry()}
-          className="inline-flex items-center gap-1.5 rounded-xl bg-accent px-4 py-2.5 text-sm font-semibold text-accent-foreground transition-transform active:scale-95"
         >
           <RotateCw size={15} aria-hidden />
           Tentar de novo
-        </button>
+        </Button>
         <Link
           href="/"
           className="rounded-xl border border-border px-4 py-2.5 text-sm font-medium text-foreground-muted hover:bg-surface-muted"

@@ -1,11 +1,13 @@
 "use client";
 
-import { useRef, useState, useTransition, type FormEvent } from "react";
+import { useRef, useState, useTransition, type SubmitEvent } from "react";
 import { Check, Plus } from "lucide-react";
 import { createCategory, type CategoryFormState } from "@/app/actions";
 import { ICON_MAP, ICON_OPTIONS, COLOR_OPTIONS } from "@/lib/icons";
 import { BudgetInput } from "@/components/BudgetInput";
 import { useToast } from "@/components/feedback/Toaster";
+import { Button } from "@/components/ui/button";
+import { Pressable } from "@/components/ui/pressable";
 
 const idleState: CategoryFormState = { status: "idle" };
 
@@ -18,7 +20,7 @@ export function NewCategoryForm() {
   const formRef = useRef<HTMLFormElement>(null);
   const avisar = useToast();
 
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+  function handleSubmit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
     const formData = new FormData(event.currentTarget);
     setError(null);
@@ -39,14 +41,15 @@ export function NewCategoryForm() {
 
   if (!open) {
     return (
-      <button
+      <Pressable
         type="button"
         onClick={() => setOpen(true)}
-        className="flex items-center justify-center gap-2 rounded-2xl border border-dashed border-border bg-surface p-4 text-sm font-medium text-foreground-muted hover:border-accent hover:text-accent"
+        lift
+        className="cartao-vivo flex items-center justify-center gap-2 rounded-2xl border border-dashed border-border bg-surface p-4 text-sm font-medium text-foreground-muted hover:text-accent"
       >
         <Plus size={16} />
         Nova categoria
-      </button>
+      </Pressable>
     );
   }
 
@@ -132,13 +135,12 @@ export function NewCategoryForm() {
 
       {error && <p className="text-sm text-danger">{error}</p>}
 
-      <button
+      <Button
         type="submit"
         disabled={isPending}
-        className="rounded-xl bg-accent px-4 py-2.5 text-sm font-semibold text-accent-foreground disabled:opacity-60"
       >
         {isPending ? "A criar…" : "Criar categoria"}
-      </button>
+      </Button>
     </form>
   );
 }

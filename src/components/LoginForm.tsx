@@ -4,19 +4,20 @@ import { useActionState } from "react";
 import { useFormStatus } from "react-dom";
 import Link from "next/link";
 import { login, type ActionState } from "@/app/login/actions";
+import { Button } from "@/components/ui/button";
 
 const initialState: ActionState = { status: "idle" };
 
 function SubmitButton() {
   const { pending } = useFormStatus();
   return (
-    <button
+    <Button
       type="submit"
       disabled={pending}
-      className="w-full rounded-xl bg-accent px-4 py-2.5 text-sm font-semibold text-accent-foreground transition-opacity hover:opacity-90 disabled:opacity-60"
+      className="w-full"
     >
       {pending ? "A entrar…" : "Entrar"}
-    </button>
+    </Button>
   );
 }
 

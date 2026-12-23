@@ -8,6 +8,7 @@ import { deleteExpense } from "@/app/actions";
 import { registerRecurring } from "@/app/recurringActions";
 import { CategoryIcon } from "@/components/CategoryIcon";
 import { useToast } from "@/components/feedback/Toaster";
+import { Button } from "@/components/ui/button";
 import { formatCurrency } from "@/lib/format";
 
 export type RecurringItem = {
@@ -140,27 +141,20 @@ function RecurringRow({ item }: { item: RecurringItem }) {
           </span>
         ) : (
           <div className="flex shrink-0 items-center gap-1">
-            <button
-              type="button"
+            <Button
+              variant="ghost"
+              size="icon"
               onClick={() => setOutroValor((v) => !v)}
               aria-label={`Outro valor este mês: ${item.name}`}
               aria-pressed={outroValor}
-              className={clsx(
-                "rounded-lg p-2 transition-colors hover:bg-surface-muted",
-                outroValor ? "text-accent" : "text-foreground-muted",
-              )}
+              className={clsx("h-8 w-8 rounded-lg", outroValor && "text-accent")}
             >
               <Pencil size={14} />
-            </button>
+            </Button>
             {!outroValor && (
-              <button
-                type="button"
-                onClick={registar}
-                disabled={aRegistar}
-                className="rounded-lg bg-accent px-3 py-1.5 text-xs font-semibold text-accent-foreground transition-all active:scale-95 disabled:opacity-60"
-              >
+              <Button size="sm" onClick={registar} disabled={aRegistar} className="rounded-lg">
                 {aRegistar ? "…" : "Registar"}
-              </button>
+              </Button>
             )}
           </div>
         )}
@@ -191,13 +185,9 @@ function RecurringRow({ item }: { item: RecurringItem }) {
               €
             </span>
           </label>
-          <button
-            type="submit"
-            disabled={aRegistar}
-            className="rounded-lg bg-accent px-3 py-1.5 text-xs font-semibold text-accent-foreground transition-all active:scale-95 disabled:opacity-60"
-          >
+          <Button type="submit" size="sm" disabled={aRegistar} className="rounded-lg">
             {aRegistar ? "…" : "Registar"}
-          </button>
+          </Button>
         </form>
       )}
     </li>

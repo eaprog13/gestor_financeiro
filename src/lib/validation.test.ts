@@ -7,7 +7,8 @@ import {
   historyFiltersSchema,
   idSchema,
   loginSchema,
-  userSchema,
+  passwordSchema,
+  updateUserSchema,
 } from "@/lib/validation";
 
 const CATEGORIA = "0b6f1c2e-3d4a-4b5c-8d9e-0f1a2b3c4d5e";
@@ -123,19 +124,27 @@ describe("categorySchema", () => {
   });
 });
 
-describe("userSchema", () => {
+describe("passwordSchema (política de passwords da mudança de password)", () => {
   it("rejeita password curta", () => {
-    expect(userSchema.safeParse({ name: "Ana", email: "ana@x.com", password: "Curta1A" }).success).toBe(false);
+    expect(passwordSchema.safeParse("Curta1A").success).toBe(false);
   });
 
   it("rejeita password comprida mas sem variedade de caracteres", () => {
-    expect(userSchema.safeParse({ name: "Ana", email: "ana@x.com", password: "1234567890" }).success).toBe(false);
-    expect(userSchema.safeParse({ name: "Ana", email: "ana@x.com", password: "minusculas" }).success).toBe(false);
-    expect(userSchema.safeParse({ name: "Ana", email: "ana@x.com", password: "MAIUSCULAS" }).success).toBe(false);
+    expect(passwordSchema.safeParse("1234567890").success).toBe(false);
+    expect(passwordSchema.safeParse("minusculas").success).toBe(false);
+    expect(passwordSchema.safeParse("MAIUSCULAS").success).toBe(false);
   });
 
-  it("aceita dados válidos", () => {
-    expect(userSchema.safeParse({ name: "Ana", email: "ana@x.com", password: "Password123" }).success).toBe(true);
+  it("aceita uma password válida", () => {
+    expect(passwordSchema.safeParse("Password123").success).toBe(true);
+  });
+});
+
+describe("updateUserSchema", () => {
+  it("aceita um nome com 2 a 80 caracteres e tira os espaços das pontas", () => {
+    const result = updateUserSchema.safeParse({ name: "  Ana  " });
+    expect(result.success && result.data.name).toBe("Ana");
+    expect(updateUserSchema.safeParse({ name: "A" }).success).toBe(false);
   });
 });
 
@@ -175,5 +184,14 @@ describe("categoryViewSchema", () => {
     expect(categoryViewSchema.safeParse({ view: "2026" }).success).toBe(false);
     expect(categoryViewSchema.safeParse({ view: "agosto" }).success).toBe(false);
     expect(categoryViewSchema.safeParse({ view: "" }).success).toBe(false);
+  });
+});
+
+describe("loginSchema — email (z.email, zod 4)", () => {
+  it("campo vazio diz 'Indica o email.' e o email válido chega sem espaços", () => {
+    const vazio = loginSchema.safeParse({ email: "   ", password: "x" });
+    expect(!vazio.success && vazio.error.issues[0]?.message).toBe("Indica o email.");
+    const valido = loginSchema.safeParse({ email: "  ana@familia.pt ", password: "x" });
+    expect(valido.success && valido.data.email).toBe("ana@familia.pt");
   });
 });

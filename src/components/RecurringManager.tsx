@@ -1,14 +1,17 @@
 "use client";
 
-import { useState, useTransition, type FormEvent } from "react";
+import { useState, useTransition, type SubmitEvent } from "react";
 import { Pencil, Plus, Repeat, X } from "lucide-react";
 import clsx from "clsx";
 import { createRecurring, deleteRecurring, updateRecurring } from "@/app/recurringActions";
 import { CategoryIcon } from "@/components/CategoryIcon";
+import { CategoryPicker } from "@/components/CategoryPicker";
 import { ConfirmDeleteButton } from "@/components/ConfirmDeleteButton";
 import { useToast } from "@/components/feedback/Toaster";
 import { formatCurrency } from "@/lib/format";
 import type { Category, RecurringExpense } from "@/core/types";
+import { Button } from "@/components/ui/button";
+import { Pressable } from "@/components/ui/pressable";
 
 const DIAS = Array.from({ length: 28 }, (_, i) => i + 1);
 
@@ -54,13 +57,13 @@ export function RecurringManager({ recurring, categories }: { recurring: Recurri
       {aEditar === "nova" ? (
         <RecurringForm categories={categories} onFechar={() => setAEditar(null)} />
       ) : (
-        <button
+        <Pressable
           type="button"
           onClick={() => setAEditar("nova")}
-          className="flex w-full items-center justify-center gap-2 rounded-xl border border-dashed border-border p-3 text-sm font-medium text-foreground-muted transition-colors hover:border-accent hover:text-accent"
+          className="flex w-full items-center justify-center gap-2 rounded-xl border border-dashed border-border p-3 text-sm font-medium text-foreground-muted transition-colors hover:border-accent hover:bg-surface-hover hover:text-accent"
         >
           <Plus size={16} /> Nova despesa fixa
-        </button>
+        </Pressable>
       )}
     </section>
   );
@@ -112,7 +115,7 @@ function RecurringForm({
   const [aGuardar, iniciar] = useTransition();
   const avisar = useToast();
 
-  function guardar(event: FormEvent<HTMLFormElement>) {
+  function guardar(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
     const formData = new FormData(event.currentTarget);
     setErro(null);
@@ -155,20 +158,10 @@ function RecurringForm({
         />
       </label>
 
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-        <label className="col-span-2 flex flex-col gap-1 text-xs font-medium text-foreground-muted sm:col-span-1">
-          Categoria
-          <select name="categoryId" required defaultValue={fixa?.categoryId ?? ""} className={campo}>
-            <option value="" disabled>
-              Escolhe…
-            </option>
-            {categories.map((category) => (
-              <option key={category.id} value={category.id}>
-                {category.name}
-              </option>
-            ))}
-          </select>
-        </label>
+      {/* linha inteira: a grelha de categorias abre aqui, a empurrar o resto */}
+      <CategoryPicker categories={categories} name="categoryId" defaultValue={fixa?.categoryId ?? ""} />
+
+      <div className="grid grid-cols-2 gap-3">
         <label className="flex flex-col gap-1 text-xs font-medium text-foreground-muted">
           Valor (€)
           <input
@@ -200,13 +193,12 @@ function RecurringForm({
         </p>
       )}
 
-      <button
+      <Button
         type="submit"
         disabled={aGuardar}
-        className="rounded-xl bg-accent px-4 py-2.5 text-sm font-semibold text-accent-foreground transition-all active:scale-[0.99] disabled:opacity-60"
       >
         {aGuardar ? "A guardar…" : fixa ? "Guardar" : "Criar despesa fixa"}
-      </button>
+      </Button>
     </form>
   );
 }

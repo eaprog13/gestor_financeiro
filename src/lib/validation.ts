@@ -96,8 +96,12 @@ export const historyFiltersSchema = z.object({
   search: z.string().trim().max(100).optional().catch(undefined),
 });
 
+// z.email() e não z.string().email() (obsoleto no zod 4); o trim e o
+// "Indica o email." vêm antes, para um campo vazio dar a mensagem certa.
+const emailSchema = z.string().trim().min(1, "Indica o email.").pipe(z.email({ error: "Email inválido." }));
+
 export const loginSchema = z.object({
-  email: z.string().trim().min(1, "Indica o email.").email("Email inválido."),
+  email: emailSchema,
   password: z.string().min(1, "Indica a password."),
 });
 
@@ -114,14 +118,9 @@ export const passwordSchema = z
 /** Ids que vêm do browser (Server Actions): só UUIDs chegam à base de dados. */
 export const idSchema = z.uuid({ error: "Identificador inválido." });
 
-export const userSchema = z.object({
-  name: z.string().trim().min(2, "Nome demasiado curto.").max(80),
-  email: z.string().trim().min(1, "Indica o email.").email("Email inválido."),
-  password: passwordSchema,
-});
-
+// Só o nome: as contas criam-se no painel do Supabase, não na app.
 export const updateUserSchema = z.object({
-  name: userSchema.shape.name,
+  name: z.string().trim().min(2, "Nome demasiado curto.").max(80),
 });
 
 export const themeSchema = z.object({

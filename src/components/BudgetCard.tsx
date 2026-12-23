@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { PressableLink } from "@/components/ui/pressable";
 import { ChevronRight, Target } from "lucide-react";
 import clsx from "clsx";
 import { CategoryIcon } from "@/components/CategoryIcon";
@@ -23,9 +24,10 @@ const MAX_LINHAS = 5;
 export function BudgetCard({ budget, monthLabel }: { budget: BudgetSummary | null; monthLabel: string }) {
   if (!budget) {
     return (
-      <Link
+      <PressableLink
         href="/categorias"
-        className="cartao-vivo group flex items-center gap-3 rounded-2xl border border-dashed border-border bg-surface p-4 hover:border-accent/50"
+        lift
+        className="cartao-vivo group flex items-center gap-3 rounded-2xl border border-dashed border-border bg-surface p-4"
       >
         <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-accent/10 text-accent">
           <Target size={18} />
@@ -37,7 +39,7 @@ export function BudgetCard({ budget, monthLabel }: { budget: BudgetSummary | nul
           </span>
         </span>
         <ChevronRight size={16} className="shrink-0 text-foreground-muted transition-transform group-hover:translate-x-0.5" />
-      </Link>
+      </PressableLink>
     );
   }
 
@@ -115,9 +117,10 @@ export function BudgetCard({ budget, monthLabel }: { budget: BudgetSummary | nul
           const corLinha = COR_ESTADO[linha.status];
           return (
             <li key={linha.category.id}>
-              <Link
+              <PressableLink
                 href={`/historico?categoryId=${linha.category.id}`}
-                className="group -mx-2 flex items-center gap-3 rounded-lg px-2 py-1 transition-colors hover:bg-surface-muted"
+                ripple={linha.category.color}
+                className="group -mx-2 flex items-center gap-3 rounded-lg px-2 py-1.5 transition-colors duration-200 hover:bg-surface-hover"
               >
                 <CategoryIcon icon={linha.category.icon} color={linha.category.color} size={13} />
                 <span className="min-w-0 flex-1">
@@ -137,7 +140,7 @@ export function BudgetCard({ budget, monthLabel }: { budget: BudgetSummary | nul
                     />
                   </span>
                 </span>
-              </Link>
+              </PressableLink>
             </li>
           );
         })}

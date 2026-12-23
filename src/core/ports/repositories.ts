@@ -83,7 +83,6 @@ export interface RepositorioDespesaFixa {
 export interface RepositorioPerfil {
   listar(): Promise<Profile[]>;
   obterPorId(id: string): Promise<Profile | null>;
-  obterPorEmail(email: string): Promise<Profile | null>;
   atualizar(id: string, dados: { name: string }): Promise<Profile>;
   atualizarTema(id: string, theme: string): Promise<Profile>;
   atualizarColorScheme(id: string, colorScheme: string): Promise<Profile>;

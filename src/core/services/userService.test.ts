@@ -16,7 +16,6 @@ function contentorFalso(perfisIniciais: Profile[] = []) {
     perfis: {
       listar: async () => perfis,
       obterPorId: async (id) => perfis.find((p) => p.id === id) ?? null,
-      obterPorEmail: async (email) => perfis.find((p) => p.email === email) ?? null,
       atualizar: async (id, dados) => {
         const perfil = perfis.find((p) => p.id === id);
         if (!perfil) throw new Error("Perfil não encontrado.");

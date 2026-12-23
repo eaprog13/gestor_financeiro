@@ -8,19 +8,20 @@ import { formatDate } from "@/lib/format";
 import { MemberAvatar } from "@/components/MemberAvatar";
 import { useToast } from "@/components/feedback/Toaster";
 import type { Profile } from "@/core/types";
+import { Button } from "@/components/ui/button";
 
 const initialState: ActionState = { status: "idle" };
 
 function SaveButton() {
   const { pending } = useFormStatus();
   return (
-    <button
+    <Button
       type="submit"
       disabled={pending}
-      className="rounded-lg bg-accent px-3 py-1.5 text-xs font-semibold text-accent-foreground disabled:opacity-60"
+      size="sm"
     >
       {pending ? "A guardar…" : "Guardar"}
-    </button>
+    </Button>
   );
 }
 
